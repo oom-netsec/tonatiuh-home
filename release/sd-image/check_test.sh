@@ -2,15 +2,15 @@
 # check.sh without root: a fake mount copies a tree built here. Green with everything in order; red if the guardian does not get to run
 # (unreadable blocklist: exits 2), if the package is not one sealed by a rehearsal, or if the image's copy does not equal the sealed one.
 set -u
-# the maintainer's own blocklist (all.sh exports it) would win over the test's: the test uses only its own
-unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA
+# the maintainer's own blocklist (all.sh exports it) and private terms would win over the test's: the test uses only its own
+unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA TONATIUH_PRIVATE_TERMS TONATIUH_PRIVADOS
 R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'chmod -R u+rwX "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT; failures=0
 ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
 echo "check the SD image (without root)"
 F=$tmp/fakes; mkdir -p "$F" "$tmp/home/.cache/tonatiuh-producto/tmp"
 fake() { printf '#!/bin/bash\n%s\n' "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
 fake sudo 'exec "$@"'; fake umount; fake mountpoint 'exit 1'
-fake losetup 'case "$*" in *--show*) echo /dev/loop7;; esac; exit 0'
+fake losetup "echo \"\$*\" >>'$tmp/losetup.log'"'; case "$*" in *--show*) echo /dev/loop7;; esac; exit 0'
 # by the device argument itself, never by «$*»: a temporary path can hold «p2» by chance (verification 0.5 VS6)
 fake mount 'for x; do d=${t:-}; t=$x; done; case "$t" in */base) cp -a "$TREE/base/." "$t";; *) case "$d" in /dev/loop7p2) cp -a "$TREE/root/." "$t";; /dev/loop7p1) cp -a "$TREE/boot/." "$t";; esac;; esac'
 # the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as dumpe2fs prints it
@@ -39,6 +39,14 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
   [ "${1:-}" = gz ] && printf '\037\213\010\000broken' >"$r/opt/tonatiuh-package/9.9.9/broken.gz"
   # its one layer, unpacked (overlay2/<cache id>/diff), as it is in the package's images (verification 0.5 S8: the same files)
   e=$r/var/lib/docker/overlay2/c0ffee000000/diff; mkdir -p "$e/etc"; echo ID=x >"$e/etc/os-release"
+  # zone-catalog links the build added, a city as the target (0.5b, the real image): inside a catalog to inside it (a layer's, the
+  # root's) is the world's; a target out of the catalog, or a name out of it, is not
+  case ${1:-} in
+    zone-link) mkdir -p "$e/usr/share/zoneinfo/Mexico"; ln -s ../America/Ciudad_Falsa "$e/usr/share/zoneinfo/Mexico/General"
+      mkdir -p "$r/usr/share/zoneinfo/Mexico"; ln -s ../America/Ciudad_Falsa "$r/usr/share/zoneinfo/Mexico/General" ;;
+    zone-out) mkdir -p "$e/usr/share/zoneinfo"; ln -s ../../../etc/Ciudad_Falsa "$e/usr/share/zoneinfo/x" ;;
+    zone-name) mkdir -p "$r/etc"; ln -s ../usr/share/zoneinfo/America/Ciudad_Falsa "$r/etc/localtime" ;;
+  esac
   # «engine-ca»: the CA bundle in an engine layer with an encoded form of the blocklist by chance (the world's); «engine-ca-other»: the same elsewhere
   # «repo-url»: the engine's binary carries the repository URL build.sh links in (its owner on the blocklist); «repo-handle»: and the handle alone
   case ${1:-} in repo-*) printf '\177ELF\0\0https://example.com/Ciudad_Falsa/tonatiuh/\0\0' >"$e/servicio"
@@ -52,7 +60,7 @@ t, r, case = sys.argv[1:]; cache = "c0ffee000000"; e = f"{r}/var/lib/docker/over
 lt = io.BytesIO()   # the layer as the package carries it: a tar of its diff (one layer: its chain id is its diff id)
 with tarfile.open(fileobj=lt, mode="w", format=tarfile.PAX_FORMAT) as a:
     for p in sorted(os.path.relpath(os.path.join(w, n), e) for w, ds, fs in os.walk(e) for n in ds + fs):
-        a.add(os.path.join(e, p), arcname=p, recursive=False, filter=lambda i: i.replace(uid=0, gid=0, uname="root", gname="root", mtime=0))
+        a.add(os.path.join(e, p), arcname=p, recursive=False, filter=lambda i: i.replace(uname="root", gname="root", mtime=0))   # its owners: the files' (0.5b XS2 compares them)
 layer = lt.getvalue(); diff = "sha256:" + hashlib.sha256(layer).hexdigest()
 body = json.dumps({"rootfs": {"type": "layers", "diff_ids": [diff]}}).encode(); h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
 with tarfile.open(fileobj=b, mode="w:gz") as a:
@@ -86,7 +94,8 @@ PY2
   [ "${1:-}" = added-log ] && { mkdir -p "$r/var/log/apt"; echo "Commandline: wifi Ciudad_Falsa" >"$r/var/log/apt/history.log"; }
   # «predot»: an archive with a folder <archive>.d already next to it in the image (audit 0.5 S4); «decoy-ca»: a plain folder named
   # *.tar.d, not an unpacked layer, with an encoded form of the blocklist in a CA bundle (S11)
-  [ "${1:-}" = predot ] && { mkdir -p "$tmp/pd/etc" "$r/etc/x.tar.d"; echo "wifi Ciudad_Falsa" >"$tmp/pd/etc/wpa.conf"; tar -C "$tmp/pd" --owner=0 --group=0 -cf "$r/etc/x.tar" etc; }
+  [ "${1:-}" = predot ] && { mkdir -p "$tmp/pd/etc" "$r/etc/x.tar.d"; echo "wifi Ciudad_Falsa" >"$tmp/pd/etc/wpa.conf"; tar -C "$tmp/pd" --owner=0 --group=0 -cf "$r/etc/x.tar" etc
+    echo 'umask 022' >"$r/etc/profile"; mkdir -p "$r/etc/profile.d"; }   # and a plain file with its .d (not an archive: never red)
   # audit 0.5 S19: cases the guards below were never seen to catch
   case ${1:-} in
     opt-installed) mkdir -p "$r/opt/tonatiuh" ;;
@@ -103,6 +112,11 @@ PY2
     policy-rc) mkdir -p "$r/usr/sbin"; printf '#!/bin/sh\nexit 101\n' >"$r/usr/sbin/policy-rc.d" ;;
     resolv-saved) echo "nameserver 192.0.2.53" >"$r/etc/.resolv.conf.tonatiuh" ;;
     resolv-vm) echo "nameserver 192.0.2.53" >"$r/etc/resolv.conf" ;;
+    # 0.5b ruling: the engine's packages bring only copyright files under usr/share/doc, nothing under usr/share/man
+    doc-added) mkdir -p "$r/usr/share/doc/docker.io"; echo "see the guide" >"$r/usr/share/doc/docker.io/README.md" ;;
+    man-added) mkdir -p "$r/usr/share/man/man1"; echo ".TH DOCKER 1" >"$r/usr/share/man/man1/docker.1" ;;
+    doc-copyright) mkdir -p "$r/usr/share/doc/docker.io"; echo "Copyright: someone" >"$r/usr/share/doc/docker.io/copyright" ;;
+    nodocs-left) mkdir -p "$r/etc/dpkg/dpkg.cfg.d"; echo "path-exclude=/usr/share/doc/*" >"$r/etc/dpkg/dpkg.cfg.d/tonatiuh-no-docs" ;;
     apt-lists) mkdir -p "$r/var/lib/apt/lists"; echo "Package: docker.io" >"$r/var/lib/apt/lists/archive.example_debian_dists_trixie_main_binary-arm64_Packages" ;;
     # S11: a decoy path that only ends like an engine layer, deeper in the tree, gets no CA exemption
     decoy-engine-ca) mkdir -p "$r/etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs"
@@ -120,7 +134,9 @@ PY2
   # «raw-build», «raw-home»: a build path or the home in the image's raw bytes, 1 MiB in (a journal block of the root file system,
   # far from its superblock), in no file the guardian reads (verification 0.5 VS1)
   { echo "image"; case ${1:-} in raw-*) head -c 1048576 /dev/zero
-      if [ "$1" = raw-build ]; then printf '/home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz\0'; else printf '/home/fulano/x\0'; fi ;; esac; } |
+      case $1 in raw-build) printf '/home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz\0' ;; raw-root) printf '/root/.profile\0' ;;
+        raw-form-*) printf '%s\0' "$RAW" ;;
+        *) printf '%s/x\0' "$tmp/home" ;; esac ;; esac; } |
     xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 }
 mkdir -p "$tmp/s" "$tmp/seals"; echo "Ciudad_Falsa" >"$tmp/blocklist"
@@ -133,6 +149,9 @@ run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp
   "$R/release/sd-image/check.sh" "$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" "$tmp/tonatiuh-9.9.9.tar.gz" >"$tmp/out" 2>&1; }
 tree; seal
 run "$tmp/blocklist" && ok "everything in order: green" || fail "should be green: $(grep ✗ "$tmp/out")"
+# 0.5b ruling: both loops (the image and the base image) attached read-only, never writable
+[ "$(grep -c -- '--show' "$tmp/losetup.log")" = 2 ] && ! grep -- '--show' "$tmp/losetup.log" | grep -qvE '(^| )(-[a-zA-Z]*r[a-zA-Z]*|--read-only)( |$)' &&
+  ok "check.sh attaches its two loops read-only" || fail "check.sh attaches a loop that is not read-only: $(grep -- '--show' "$tmp/losetup.log" | tr '\n' ' ')"
 run "$tmp/does-not-exist" && fail "with an unreadable blocklist it should fail" || { grep -q 'guardian did not run' "$tmp/out" && ok "the guardian did not run (exits 2): red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 rm "$tmp/seals/rehearsed-abc"; run "$tmp/blocklist" && fail "with an unsealed package it should fail" || { grep -q 'not one sealed' "$tmp/out" && ok "an unsealed package: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree other; seal; run "$tmp/blocklist" && fail "with another package in the image it should fail" || { grep -q 'does not equal the sealed one' "$tmp/out" && ok "the image's package differs from the sealed one: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
@@ -153,12 +172,16 @@ tree tarsplit-extra; seal; run "$tmp/blocklist" && fail "a tar-split entry the l
 tree added-log; seal; run "$tmp/blocklist" && fail "the blocklist in a log the build wrote (var/log) passed" ||
   { grep -q 'the guardian found: .*var/log/apt/history.log:1:blocklist' "$tmp/out" && ok "the blocklist in a file the build wrote outside the old folders (var/log): red" || fail "added log: $(grep ✗ "$tmp/out")"; }
 tree predot; seal; run "$tmp/blocklist" && fail "an archive with a <archive>.d already next to it passed" ||
-  { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread" || fail "predot: $(grep ✗ "$tmp/out")"; }
+  { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread; a plain file's .d (etc/profile.d) is not" || fail "predot: $(grep ✗ "$tmp/out")"; }
 tree decoy-ca; seal; run "$tmp/blocklist" && fail "a CA bundle in a plain *.tar.d folder got the layer's exemption" ||
   { grep -q 'the guardian found: .*decoy.tar.d/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded' "$tmp/out" && ok "a plain folder named *.tar.d is not a layer: its CA bundle gets no exemption" || fail "decoy CA: $(grep ✗ "$tmp/out")"; }
+tree doc-copyright; seal; run "$tmp/blocklist" && grep -q 'added no docs or man pages' "$tmp/out" && ok "a copyright file the engine's packages brought: green" || fail "doc-copyright: $(grep ✗ "$tmp/out" | head -2)"
+tree zone-link; seal; run "$tmp/blocklist" && ok "zone-catalog links the build added, a city as the target, in a layer's catalog and the root's: green" || fail "zone links: $(grep ✗ "$tmp/out" | head -2)"
 # verification 0.5 VS3, S2: what the build left under run/ or dev/, or only as a name, and what the VM left, is red
-for c in "run-term|the guardian found: .*run/x/y:1:blocklist" "dir-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" "fifo-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
+for c in "zone-out|the guardian found: .*added-names.txt:[0-9]*:blocklist" "zone-name|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
+         "run-term|the guardian found: .*run/x/y:1:blocklist" "dir-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" "fifo-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
          "policy-rc|left by the VM that put the engine in: /usr/sbin/policy-rc.d" "resolv-saved|left by the VM that put the engine in: /etc/.resolv.conf.tonatiuh" \
+         "doc-added|added 1 docs or man pages" "man-added|added 1 docs or man pages" "nodocs-left|left by the VM that put the engine in: /etc/dpkg/dpkg.cfg.d/tonatiuh-no-docs" \
          "resolv-vm|left by the VM that put the engine in: /etc/resolv.conf" "apt-lists|left by the VM that put the engine in: /var/lib/apt/lists/" \
          "decoy-engine-ca|the guardian found: .*etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded"; do
   tree "${c%%|*}"; seal; run "$tmp/blocklist" && fail "${c%%|*}: it passed" ||
@@ -193,8 +216,23 @@ tree; echo /home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz >"$t
 # verification 0.5 VS1: the raw bytes of the whole image too (the root file system's journal and free blocks): counted, never printed
 tree raw-build; seal; run "$tmp/blocklist" && fail "a build path in the image's raw bytes passed" ||
   { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q someone "$tmp/out" && ok "a build path in a journal-like block, in no file: red, and not printed" || fail "raw build path: $(grep ✗ "$tmp/out")"; }
-tree raw-home; seal; TONATIUH_PRIVATE_TERMS="/home/fulano" run "$tmp/blocklist" && fail "the home in the image's raw bytes passed" ||
-  { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q fulano "$tmp/out" && ok "the home in the image's raw bytes, in no file: red, and not printed" || fail "raw home: $(grep ✗ "$tmp/out")"; }
+# verification 0.5b XS1: as in production, no TONATIUH_PRIVATE_TERMS: the home itself is the term; under sudo, the caller's (getent),
+# never root's; a home of / or /root is no term (it would match Raspberry Pi OS itself). Only the raw scan's own line is looked at
+tree raw-home; seal; run "$tmp/blocklist" && fail "the home in the image's raw bytes passed" ||
+  { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q "$tmp/home" "$tmp/out" && ok "the home in the image's raw bytes, in no file: red, and not printed" || fail "raw home: $(grep ✗ "$tmp/out")"; }
+fake id '[ "$1" = -u ] && echo 0 || exec /usr/bin/id "$@"'; mkdir -p "$tmp/roothome"
+sudo_run() { printf '#!/bin/sh\necho "someone:x:1000:1000::%s:/bin/bash"\n' "$1" >"$F/getent"; chmod +x "$F/getent"; SUDO_USER=someone HOME2=$tmp/roothome run "$tmp/blocklist"; }
+sudo_run "$tmp/home"; grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ok "under sudo, the caller's home (not root's) in the raw bytes: red" || fail "raw home under sudo: $(grep 'raw bytes' "$tmp/out")"
+tree raw-root; seal
+for hh in /root /; do sudo_run "$hh"; grep -q 'raw bytes hold no build path' "$tmp/out" && ok "a home of «$hh» is no raw term: green" || fail "home $hh as a raw term: $(grep 'raw bytes' "$tmp/out")"; done
+# 0.5b ruling on XS1: each form that points at the build machine, in any case, is red; the bare user name alone is green
+fake hostname 'echo BuildBox'
+for f in "/HOME/SomeOne/src|red" "~SOMEONE/.bashrc|red" "someone@buildbox|red" "/x/.Cache/Tonatiuh-Producto/tmp|red" "the someone account|green"; do
+  RAW=${f%|*} tree raw-form-x; seal; sudo_run "$tmp/hh"
+  if [ "${f#*|}" = red ]; then grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -qi 'someone' "$tmp/out" && ok "«${f%|*}» in the raw bytes: red, not printed" || fail "raw form ${f%|*}: $(grep 'raw bytes' "$tmp/out")"
+  else grep -q 'raw bytes hold no build path' "$tmp/out" && ok "the bare user name alone in the raw bytes: green" || fail "bare name: $(grep 'raw bytes' "$tmp/out")"; fi
+done
+rm -f "$F/id" "$F/getent" "$F/hostname"
 # the CA bundle in an engine layer: the same narrow exemption as in a packed layer; the same encoded form elsewhere in it: red
 tree engine-ca; seal; run "$tmp/blocklist" && ok "the CA bundle in an engine layer, an encoded form by chance: green" || fail "engine CA: $(grep ✗ "$tmp/out")"
 tree engine-ca-other; seal; run "$tmp/blocklist" && fail "an encoded form elsewhere in an engine layer passed" ||

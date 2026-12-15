@@ -14,13 +14,13 @@ def layer(members):   # a layer tar: (name, bytes, or a link target after «->»
     b = io.BytesIO()
     with tarfile.open(fileobj=b, mode="w", format=tarfile.PAX_FORMAT) as a:
         for n, d in members:
-            i = tarfile.TarInfo(n)
+            i = tarfile.TarInfo(n); i.uid, i.gid = os.getuid(), os.getgid()   # the owners the unpacked files get here (no root)
             if d is None: i.type = tarfile.DIRTYPE; i.mode = 0o755; a.addfile(i)
             elif d.startswith(b"->"): i.type = tarfile.SYMTYPE; i.linkname = d[2:].decode(); a.addfile(i)
             elif d.startswith(b"=>"): i.type = tarfile.LNKTYPE; i.linkname = d[2:].decode(); a.addfile(i)
             else: i.size = len(d); a.addfile(i, io.BytesIO(d))
     raw = b.getvalue(); h = hashlib.sha256(raw).hexdigest(); open(f"{t}/layers/{h}.tar", "wb").write(raw); return h
-base = layer([("etc", None), ("etc/os-release", b"ID=x\n")])
+base = layer([(".", None), ("etc", None), ("etc/os-release", b"ID=x\n")])   # a root entry «.», as real layer tars have
 core = layer([("usr", None), ("usr/bin", None), ("usr/bin/core", b"bin\n"), ("usr/bin/c", b"->core"), ("usr/bin/core2", b"=>usr/bin/core")])
 with tarfile.open(f"{t}/images-arm64.tar.gz", "w:gz") as a:
     def add(name, data):
@@ -40,7 +40,7 @@ t, d = sys.argv[1:]; ids = json.load(open(f"{t}/ids.json")); repos = {}
 for tag, (h, body) in ids.items():
     open(f"{d}/image/overlay2/imagedb/content/sha256/{h}", "w").write(body)
     repos.setdefault(tag.split(":")[0], {})[tag] = f"sha256:{h}"
-    chain = None
+    chain = parent = lower = None
     for diff in json.loads(body)["rootfs"]["diff_ids"]:
         chain = diff if chain is None else "sha256:" + hashlib.sha256(f"{chain} {diff}".encode()).hexdigest()
         ld = f"{d}/image/overlay2/layerdb/sha256/{chain[7:]}"; os.makedirs(ld, exist_ok=True)
@@ -48,6 +48,14 @@ for tag, (h, body) in ids.items():
         open(f"{ld}/diff", "w").write(diff); open(f"{ld}/cache-id", "w").write(cache)
         if not os.path.isdir(f"{d}/overlay2/{cache}/diff"):
             tarfile.open(f"{t}/layers/{diff[7:]}.tar").extractall(f"{d}/overlay2/{cache}/diff", filter="fully_trusted")
+            # what overlay2 keeps beside a diff: its short link (and l/<link> to the diff), its lower layers, an empty work/, committed
+            link = cache[:26].upper(); open(f"{d}/overlay2/{cache}/link", "w").write(link); os.symlink(f"../{cache}/diff", f"{d}/overlay2/l/{link}")
+            if chain != diff:
+                open(f"{d}/overlay2/{cache}/lower", "w").write("l/" + lower); os.makedirs(f"{d}/overlay2/{cache}/work/work")
+                open(f"{ld}/parent", "w").write(parent)
+            open(f"{d}/overlay2/{cache}/committed", "w").close(); open(f"{ld}/size", "w").write("1234")
+            lower = link
+        parent = chain
 json.dump({"Repositories": repos}, open(f"{d}/image/overlay2/repositories.json", "w"))
 PY
 }
@@ -111,4 +119,22 @@ c apt-get clean; rm -rf "$M/var/lib/apt/lists/"*; rm -f "$M/usr/sbin/policy-rc.d
 find "$M/var/lib/docker/containers" -mindepth 1 -delete 2>/dev/null || true
 EOF2
 [ -z "$miss" ] && ok "engine-in-image.sh takes out what the VM put in and puts the image's resolver back" || fail "engine-in-image.sh does not:$miss"
+# verification 0.5b XS2: around the diffs, only what overlay2 and the layer store write, in their own form; the diffs' files with
+# their layer's modes, owners and extended attributes; the top of image/overlay2 too
+c0=$(ls -d "$d"/overlay2/*/lower | head -1); c0=${c0%/lower}
+engine; echo x >"$c0/riding-along"; red "a file beside a layer's diff" "riding-along"
+engine; echo "free text" >"$c0/link"; red "a layer's link that is not a short id" "/link"
+engine; printf 'l/ABC:free text' >"$c0/lower"; red "a layer's lower that is not a list of links" "/lower"
+engine; echo x >"$c0/committed"; red "a committed marker that is not empty" "/committed"
+engine; echo x >"$c0/work/work/f"; red "something in a layer's work/" "/work"
+engine; echo x >"$d/overlay2/l/note"; red "a file in overlay2/l" "overlay2/l/note"
+engine; ln -s /etc "$d/overlay2/l/ABCDEFGHIJKLMNOPQRSTUVWXYZ"; red "a link in overlay2/l to something that is not a layer's diff" "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+engine; ln -s "../$(printf '%064d' 6)/diff" "$d/overlay2/l/ABCDEFGHIJKLMNOPQRSTUVWXYZ"; red "a link in overlay2/l to the diff of no image's layer" "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+engine; echo "1234 free text" >"$(ls -d "$d"/image/overlay2/layerdb/sha256/* | head -1)/size"; red "free text in a layer store entry's size" "/size"
+engine; p=$(ls "$d"/image/overlay2/layerdb/sha256/*/parent | head -1); echo "free text" >"$p"; red "free text in a layer store entry's parent" "/parent"
+engine; m=$d/image/overlay2/imagedb/metadata/sha256/$(ls "$d/image/overlay2/imagedb/content/sha256" | head -1); mkdir -p "$m"; echo "2026-01-01 free text" >"$m/lastUpdated"; red "free text in an image's lastUpdated" "lastUpdated"
+engine; mkdir -p "$d/image/overlay2/extra"; red "a name the store does not have at the top of image/overlay2" "image/overlay2/extra"
+engine; chmod u+s "$(find "$d/overlay2" -path '*/diff/usr/bin/core')"; red "a mode a layer's file does not have (setuid)" "usr/bin/core: its mode"
+engine; f=$(find "$d/overlay2" -path '*/diff/etc/os-release'); python3 -I -c "import os,sys;os.setxattr(sys.argv[1],'user.note',b'free text')" "$f" &&
+  red "an extended attribute the layer does not give" "etc/os-release: its mode" || fail "could not set a user xattr here (tmpfs)"
 echo; [ "$failures" = 0 ] && echo "engine: all green" || echo "engine: $failures failed"; exit "$failures"

@@ -6,6 +6,9 @@
 #  2. the images of /opt/tonatiuh-package (already in the image) loaded by that engine's own dockerd, run once in the chroot on a
 #     private socket, with no network of its own;
 #  3. nothing of the VM left: the apt lists and cache, resolv.conf put back, the temporary files gone; every mount undone.
+# The engine's packages bring no docs or man pages, only their copyright files (0.5b ruling: vendor docs carry example addresses and
+# names a blocklist can hit); the exclusion is the build's only, taken out after the install so the Pi's own apt keeps Raspberry Pi
+# OS's defaults (check.sh: what the build added under usr/share/doc and usr/share/man is only copyright files, and no exclusion left).
 # The disk is found by its partition labels (bootfs and rootfs on one disk), never by its position.
 # Usage: engine-in-image.sh   (http_proxy/https_proxy in the environment: the VM's only way out)
 set -eu
@@ -28,6 +31,8 @@ r=$M/etc/resolv.conf; saved=$M/etc/.resolv.conf.tonatiuh
 [ ! -e "$r" ] && [ ! -L "$r" ] || mv "$r" "$saved"
 cp /etc/resolv.conf "$r"
 printf '#!/bin/sh\nexit 101\n' >"$M/usr/sbin/policy-rc.d"; chmod 755 "$M/usr/sbin/policy-rc.d"   # no service starts inside the chroot
+nd=$M/etc/dpkg/dpkg.cfg.d/tonatiuh-no-docs
+printf 'path-exclude=/usr/share/doc/*\npath-include=/usr/share/doc/*/copyright\npath-exclude=/usr/share/man/*\n' >"$nd"
 c() { chroot "$M" env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive LC_ALL=C \
   http_proxy="${http_proxy:-}" https_proxy="${https_proxy:-}" "$@"; }
 
@@ -57,6 +62,7 @@ kill "$(cat "$M/run/tonatiuh-build.pid")"; i=0; while [ -e "$M/run/tonatiuh-buil
 
 # 3. nothing of the VM
 c apt-get clean; rm -rf "$M/var/lib/apt/lists/"*; rm -f "$M/usr/sbin/policy-rc.d" "$r"
+rm -f "$nd"
 [ ! -e "$saved" ] && [ ! -L "$saved" ] || mv "$saved" "$r"
 # the build's dockerd's own state, not the Pi's (check.sh's engine_check.py: only the images, nothing of an engine that ran)
 for x in network runtimes buildkit volumes tmp containerd engine-id swarm trust plugins; do rm -rf "${M:?}/var/lib/docker/$x"; done

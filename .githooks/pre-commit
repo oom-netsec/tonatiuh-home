@@ -34,6 +34,9 @@ git diff --cached --name-only -z --diff-filter=ACMR | git checkout-index -z --st
 l=release/guardian/allowlist.txt o=release/guardian/permitidos.txt; mkdir -p "$tmp/new/${l%/*}"
 # the staged list's own lines are content too, judged by those rules: kept under the old name, which the guardian checks as a list
 # but reads no rules from while allowlist.txt is there (verification 0.5, VG2)
+n=0; [ ! -f "$tmp/new/$o" ] || { n=$(grep -c '' "$tmp/new/$o"); [ -z "$(tail -c1 "$tmp/new/$o")" ] || echo >>"$tmp/new/$o"; }
 [ ! -f "$tmp/new/$l" ] || cat "$tmp/new/$l" >>"$tmp/new/$o"
 { git show "HEAD:$l" 2>/dev/null || git show "HEAD:$o" 2>/dev/null; } | grep -Fxf - <(cat "$tmp/index/$l" "$tmp/index/$o" 2>/dev/null) >"$tmp/new/$l"
-"$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/new" || fail
+# a finding in those lines names allowlist.txt and its own line, not the old name (verification 0.5b, XG3)
+"$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/new" | awk -F: -v o="$o" -v l="$l" -v n="$n" 'BEGIN { OFS = ":" }
+  $1 == o && ($2 > n || n == 0) { $1 = l; $2 -= n } { print }' || fail

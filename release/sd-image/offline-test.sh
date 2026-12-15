@@ -19,6 +19,8 @@ xzimg=$(readlink -f "${1:?usage: offline-test.sh <image.img.xz>}"); [ -f "$xzimg
 router=1; case ${2:-} in '') ;; --no-router) router= ;; *) echo "usage: offline-test.sh <image.img.xz> [--no-router]" >&2; exit 2 ;; esac
 cell=pi-imagen-sin-red; [ -n "$router" ] || cell=pi-imagen-sin-red-sin-router
 here=$(cd "$(dirname "$0")" && pwd); m=$here/../matrix; cache=$HOME/.cache/tonatiuh-producto
+# shellcheck source=SCRIPTDIR/offline-checks.sh
+. "$here/offline-checks.sh"
 url=$(awk '$1 == "debian13-arm64" { print $2 }' "$m/cells.txt"); deb=$cache/vm/debian13-arm64.${url##*.}
 "$m/fetch.sh" debian13-arm64 >&2
 T=$(mktemp -d "$cache/tmp/pi-offline.XXXXXX"); loops=(); mnts=()
@@ -86,8 +88,7 @@ wait_for 2400 "${S[@]}" true || fail "the image did not boot to SSH (console.log
 ok "booted: $("${S[@]}" 'cat /etc/os-release | sed -n "s/^PRETTY_NAME=//p"; uname -r' | tr '\n' ' ')"
 "${S[@]}" 'curl -s --max-time 10 -o /dev/null https://deb.debian.org/ && echo REACHED' | grep -q REACHED && fail "the VM reached the internet"
 ok "no way out: the internet does not answer"
-lag=$(( $(date +%s) - $("${S[@]}" 'date +%s') ))
-[ "$lag" -ge $((25 * 86400)) ] || fail "the Pi's clock is not behind ($lag s): the certificate check below would prove nothing"
+lag=unknown; clock_behind || fail "the Pi's clock is not behind, or could not be read ($lag s): the certificate check below would prove nothing"
 ok "the Pi's clock $((lag / 86400)) days behind the host's (no time server)"
 if [ -n "$router" ]; then   # the router is there and answers on the LAN: the default route goes through it, its MAC is known
   "${S[@]}" 'gw=$(ip -4 route show default | sed -n "s/^default via \([0-9.]*\).*/\1/p" | head -1); [ -n "$gw" ] &&
@@ -100,9 +101,8 @@ fi
 note() { "${S[@]}" 'cat /boot/firmware/tonatiuh-first-run.txt' 2>/dev/null; }
 # the note read once, then searched (with pipefail, «note | grep -q» can fail on a match: ssh gets SIGPIPE when grep stops early)
 ready() { local n; n=$(note) && grep -q 'One-time code / Código de un uso: *[A-Za-z0-9]\{8\}' <<<"$n"; }
-restarts() { "${S[@]}" 'systemctl show -p NRestarts --value tonatiuh-first-run' 2>/dev/null || echo 0; }
 # done, or the unit has failed five times (it retries every 30 s for ever: no point waiting the whole time)
-done_or_failing() { ready || [ "$(restarts)" -ge 5 ]; }
+done_or_failing() { local n; ready || { n=$(restarts) && [ "$n" -ge 5 ]; }; }
 if ! wait_for 5400 done_or_failing || ! ready; then
   "${S[@]}" 'systemctl stop tonatiuh-first-run; echo "== network"; ip -4 addr; ip route; ip -6 route; systemctl is-active NetworkManager systemd-networkd
     nmcli -t -f DEVICE,TYPE,STATE,CONNECTION dev 2>/dev/null; journalctl -u NetworkManager --no-pager 2>/dev/null | tail -20
@@ -110,7 +110,7 @@ if ! wait_for 5400 done_or_failing || ! ready; then
     sh -x /usr/local/lib/tonatiuh/first-run.sh 2>&1 | tail -80; docker ps -a; docker image ls' >"$T/inside.log" 2>&1
   fail "no «Ready» note with a code after $(restarts) failed first runs: $(note | head -3 | tr '\n' ' ')"
 fi
-[ "$(restarts)" = 0 ] || fail "the first run failed $(restarts) times before it finished: offline it has to finish the first time"
+first_run_once || fail "the first run failed $(restarts || echo '(unknown: ssh failed)') times before it finished: offline it has to finish the first time"
 ok "first run done offline: the note on the boot partition has the one-time code"
 n=$(note); grep -q "The Pi's clock has not been set" <<<"$n" || fail "the note does not say the clock was never set"
 "${S[@]}" 'cat /opt/tonatiuh/edge/pki/authorities/local/root.crt' >"$T/root.crt" 2>/dev/null && grep -q 'BEGIN CERTIFICATE' "$T/root.crt" || fail "could not read the edge's root certificate"
@@ -122,7 +122,6 @@ if [ -z "$router" ]; then n=$(note); addr=$("${S[@]}" 'ip -4 -o addr show scope 
   ok "and, with no router, the note gives the Pi's address and says so"; fi
 web() { "${N[@]}" curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" "https://tonatiuh.local:$PWEB$1" "${@:2}"; }
 [ "$(web / -o /dev/null -w '%{http_code}')" = 200 ] && web /api/v1/live -o /dev/null -f || fail "the home page or /api/v1/live do not answer"
-apt=$("${S[@]}" 'journalctl -u tonatiuh-first-run --no-pager | grep -c "apt-get\|Get:[0-9]"' || true)
-[ "${apt:-0}" = 0 ] || fail "the first run tried to download packages ($apt lines)"
+downloaded_nothing || fail "the first run tried to download packages, or its journal could not be read ($(downloads || echo 'ssh failed') lines)"
 ok "home page 200 and /api/v1/live 200; the first run downloaded nothing ($("${S[@]}" 'docker version --format "docker {{.Server.Version}}"'))"
 echo "  ✓ $cell: green (the Pi's own boot chain is the real-card cell's)"

@@ -137,7 +137,7 @@ If your machine has avahi, the installer registers the name `tonatiuh.local` the
 
 On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image, based on Raspberry Pi OS Lite 64-bit (Trixie), that already carries Tonatiuh and the container engine, with Tonatiuh's images loaded in it. It installs itself on the first start, **with no internet**. The Pi only needs an address on your network (through the Wi-Fi or cable you set up in Raspberry Pi Imager), from your router or any DHCP server. With no router (a network with DHCP but no gateway), it uses the Pi's own address on that network, and the note on the card gives it and says so. A network with no DHCP at all is not enough: the installation stops and the note says why.
 
-> **Tested:** each release's image boots in an arm64 VM with no way out to the internet, once on a network with a router and once on one with no router, and finishes its first start the first time: the note carries the one-time code, the home page answers and nothing was downloaded. That VM runs the image's own system with a Debian arm64 kernel: the Pi's own boot chain (its firmware, its kernel, the card growing) is not part of that test. If something fails, the [normal method](#install) works just as well on the Pi.
+> **Beta:** the image's own boot chain on a Raspberry Pi (its firmware, its kernel, the card growing) has not been tested on a card for 0.5. What is tested: the engine and Tonatiuh's images inside it, `check.sh` on the real image, and this: each release's image boots in an arm64 VM with no way out to the internet, once on a network with a router and once on one with no router, and finishes its first start the first time: the note carries the one-time code, the home page answers and nothing was downloaded. That VM runs the image's own system with a Debian arm64 kernel: the Pi's own boot chain (its firmware, its kernel, the card growing) is not part of that test. If something fails, the [normal method](#install) works just as well on the Pi.
 
 **The clock:** with no internet the Pi has no time server, so its clock may be behind (it starts from the image's build time or its last shutdown). Tonatiuh's certificates are made for that: a browser with the right time still accepts them with the Pi's clock up to 132 days behind. When the clock was not set, the note on the card says so: if the browser ever says the certificate has expired, connect the Pi to the internet once and the time is set.
 
@@ -250,6 +250,7 @@ you where), puts the copy back and starts 0.3 again. Your data is never left hal
 
 When it is done it tells you where the copy is. Keep it until the new version has convinced you, then delete it with the command it gives.
 A backup made with `tonatiuh respaldar` on 0.3 is a 0.3 tree: restore it onto 0.3 (below), then update.
+If you uninstalled 0.3 and kept its data, a newer version does not install over that data (the installer stops and says so): install 0.3.1 again over it, with the `instalar.sh` of its own package from the v0.3.1 Release, then update.
 
 ## Restoring a backup
 

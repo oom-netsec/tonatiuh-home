@@ -74,7 +74,7 @@ less get.sh
 sh get.sh
 ```
 
-It downloads the latest release's `SHA256SUMS` and checks its signature with the release public key written inside it, whose fingerprint is `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; then the package, its sum and its signature. It stops at the first thing that does not match. Then it runs the installer, or, if Tonatiuh is already installed, updates it instead. It asks before using `sudo`, and it needs `curl` (or GNU `wget`: BusyBox's, as on Alpine, cannot keep to https, so install `curl` there), `ssh-keygen`, `sha256sum` and `tar`. `sh get.sh --version 0.5.0` takes that version. On a new install any other option goes to the installer, except `--key` and `--require-signature`, which get.sh refuses: it always checks with its own key. Of those options an update takes only `--yes` and `--root`, and ignores the rest.
+It downloads the latest release's `SHA256SUMS` and checks its signature with the release public key written inside it, whose fingerprint is `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; then the package, its sum and its signature. It stops at the first thing that does not match. Then it runs the installer, or, if Tonatiuh is already installed, updates it instead. It asks before using `sudo`, and it needs `curl` (or GNU `wget`: BusyBox's, as on Alpine, cannot keep to https, so install `curl` there), `ssh-keygen`, `sha256sum` and `tar`. `sh get.sh --version 0.5.0` takes that version, but never an older one than what is here: over an installation not at all (`tonatiuh update` only goes forward); over the data an uninstall left behind, or on any machine below the release get.sh came with, only with `--allow-downgrade`. On a new install any other option goes to the installer, except `--key` and `--require-signature`, which get.sh refuses: it always checks with its own key. Of those options an update takes only `--yes` and `--root`, and ignores the rest.
 
 The same without reading it first, as one line:
 
@@ -122,7 +122,7 @@ Everything it installs lives in `/opt/tonatiuh`, and it records each thing it ad
 
 ### Raspberry Pi: the ready-made image
 
-Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi if the Pi is not on a cable and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal and **no internet**: the image carries the container engine with Tonatiuh's images already in it. The Pi only needs an address on your network, from your router (or, with no router, any DHCP server). **Tested:** every release's image boots in an arm64 VM with no way out to the internet, on a LAN with a router and on one with no router, and finishes its first start; the Pi's own boot chain (its firmware, its kernel, the card growing) is outside that test. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-first-run.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
+Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi if the Pi is not on a cable and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal and **no internet**: the image carries the container engine with Tonatiuh's images already in it. The Pi only needs an address on your network, from your router (or, with no router, any DHCP server). **Beta:** the engine and Tonatiuh's images inside the image, its first start with no internet in an arm64 VM (with a router and with none) and its check (`check.sh`) on the real image are tested; the Pi's own boot chain (its firmware, its kernel, the card growing) has not been tested on a card for 0.5. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-first-run.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
 
 ### First start
 
@@ -141,7 +141,7 @@ Lost the code? On the server, `sudo tonatiuh status` shows it again. It works on
 | See what happened to a service | `sudo tonatiuh logs <service>` |
 | Bring everything back up | `sudo tonatiuh recover` |
 | Save a full backup | `sudo tonatiuh backup` |
-| Update to a new version | `sudo tonatiuh update <new package folder>` |
+| Update to a new version | `sudo tonatiuh update <new package folder>` (it checks the package's signature; the 0.4.0 CLI does not: from 0.4.0, use `get.sh`) |
 | Create another admin if you lost access | `sudo tonatiuh create-admin <user>` |
 
 ### Uninstall
@@ -175,7 +175,7 @@ sudo tonatiuh uninstall --delete-data
 
 - **0.3:** an SD card image for Raspberry Pi, in beta: flash it, plug it in, done.
 - **0.4:** everything in English (code, API, contract, the `tonatiuh` command and these docs), with the Spanish translation kept; a catalog of supported devices behind «Add device»; read-only connectors for more routers, firewalls and Wi-Fi controllers (OpenWrt, MikroTik, OPNsense, UniFi, Omada, FRITZ!Box and other TR-064 routers, Netgear Nighthawk and Orbi, and switches over SNMP).
-- **0.5 (this one):** installing in one command with `get.sh`, which checks the signature before installing or updating; a Raspberry Pi image that carries the container engine and starts with no internet; the docs as a website.
+- **0.5 (this one):** installing in one command with `get.sh`, which checks the signature before installing or updating; a Raspberry Pi image, still in beta, that carries the container engine and starts with no internet; the docs as a website.
 - **1.0:** the first stable release.
 
 ## Security

@@ -54,6 +54,12 @@ v1 = b"TZif\0" + bytes(15) + struct.pack(">6l", 0, 0, 0, 0, 1, 1) + struct.pack(
 open(f"{sys.argv[1]}/tail1.bin", "wb").write(b"\x7fELF head " + after(v1) + b" tail")
 open(f"{sys.argv[1]}/tail2.bin", "wb").write(b"\x7fELF head " + after(TZ) + b" tail")
 open(f"{sys.argv[1]}/gap.bin", "wb").write(b"\x7fELF head " + gap(150) + b" tail")
+# verification 0.5b XS4: the term as a v2 footer (free text, or letters too long for a zone name): not a TZ string, not Go's catalog
+for name, foot in (("foot1", b"Ciudad_Falsa"), ("foot2", b"CiudadFalsa3")):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as f:
+        for i in range(101): f.writestr(f"Area/City_{i}", TZ[:-6] + b"\n" + foot + b"\n")
+    open(f"{sys.argv[1]}/{name}.bin", "wb").write(b"\x7fELF head " + b.getvalue() + b" tail")
 for name, data in (("go", z(150)), ("notz", z(150, True)), ("few", z(20))):
     open(f"{sys.argv[1]}/{name}.bin", "wb").write(b"\x7fELF head " + data + b" tail")
 import os   # the same binary inside a packed layer and inside an engine layer
@@ -125,6 +131,22 @@ with tarfile.open(fileobj=b, mode="w", format=tarfile.PAX_FORMAT) as a:
     if case == "gnameterm": i = tarfile.TarInfo("etc/hostname"); i.size = 4; i.gname = "Ciudad_Falsa"; a.addfile(i, io.BytesIO(b"box\n"))
     if case == "dotdot":   # and a file of that size where it would land, next to the diff: without the name check it would match
         add("../escape", b"x"); open(f"{diff}/../escape", "w").write("x")
+    # verification 0.5b XS3: a member behind a chain of extended headers (GNU long name, pax), the term where tarfile reads nothing:
+    # after the NUL of the pax header's name (first or middle block), after the long name's NUL, in the pax data's padding; «xname»:
+    # as the pax header's own name, which tarfile never gives back (it must reach the decoded headers)
+    if case in ("firstterm", "midterm", "longtail", "xpad", "xname"):
+        long, body = "etc/" + "l" * 120, b"long\n"; open(f"{diff}/{long}", "wb").write(body); open(f"{diff}/etc/l", "wb").write(body)
+        def ext(kind, data, term=b"", at=15):   # an extended header block and its data, padded; term at «at» in its name field
+            i = tarfile.TarInfo("././@LongLink" if kind == tarfile.GNUTYPE_LONGNAME else "././@PaxHeader"); i.type = kind; i.size = len(data)
+            h = bytearray(i.tobuf(tarfile.GNU_FORMAT)); h[at:at + len(term)] = term; h[148:156] = b"        "; h[148:156] = b"%06o\0 " % sum(h)
+            return bytes(h) + data + bytes(-len(data) % 512)
+        x = ext(tarfile.XHDTYPE, b"16 comment=okay\n", b"Ciudad_Falsa" if case in ("firstterm", "midterm") else b"")
+        if case == "xname": x = ext(tarfile.XHDTYPE, b"16 comment=okay\n", b"Ciudad_Falsa\0\0\0", 0)
+        if case == "xpad": x = x[:530] + b"Ciudad_Falsa" + x[542:]
+        L = ext(tarfile.GNUTYPE_LONGNAME, long.encode() + (b"\0Ciudad_Falsa" if case == "longtail" else b"\0"))
+        i = tarfile.TarInfo("etc/l"); i.size = len(body)
+        chain = (b"" if case == "firstterm" else L) + x + i.tobuf(tarfile.USTAR_FORMAT) + body + bytes(-len(body) % 512)
+        a.fileobj.write(chain); a.offset += len(chain)
 raw = bytearray(b.getvalue())
 if case in ("pad", "trailer"):   # a byte that is no header's, where tarfile does not read: in a file's padding, or after the end
     ms = tarfile.open(fileobj=io.BytesIO(bytes(raw))).getmembers(); f = [m for m in ms if m.name == "etc/hostname"][0]
@@ -197,13 +219,14 @@ grep -q 'zoneinfo/America/Ciudad_Falsa$' "$t/x.d/lay.tar.headers.txt" && ok "a l
 kept r.tar "a tar that was not unpacked: kept, packed bytes and all"
 [ -e "$t/u.tar" ] && [ ! -e "$t/u.tar.headers.txt" ] && ok "a tar with a <file>.d check.sh did not unpack: kept whole, not read as one it opened (audit 0.5 S4)" || fail "a <file>.d outside check.sh's list counted as unpacked"
 for c in gnu-345 gnu-spare v7-tail; do grep -aq Ciudad_Falsa "$t/$c.tar.headers.txt" 2>/dev/null && ok "a $c header's unread bytes are read too (verification 0.5 VS5)" || fail "$c: the header's unread bytes were dropped"; done
+grep -q Ciudad_Falsa "$t/foot1.bin" && grep -q CiudadFalsa3 "$t/foot2.bin" && ok "TZif entries whose footer is not a POSIX TZ string (free text, a name past 6 letters): not Go's catalog, kept (verification 0.5b XS4)" || fail "TZif entries with a free-text footer were cut out"
 grep -q Ciudad_Falsa "$t/tail1.bin" && grep -q Ciudad_Falsa "$t/tail2.bin" && ok "TZif data followed by anything (v1 and v2): not Go's catalog, kept (verification 0.5 VS5)" || fail "TZif entries with bytes after them were cut out"
 grep -aq Ciudad_Falsa "$t/n.tar.headers.txt" 2>/dev/null && ok "a plain tar's header: bytes after a field's NUL are read too" || fail "bytes after a header field's NUL were dropped"
 h=$t/var/lib/docker/image/overlay2/layerdb/sha256/aaaa1111/tar-split.headers.txt
 [ ! -e "$t/var/lib/docker/image/overlay2/layerdb/sha256/aaaa1111/tar-split.json.gz.d" ] && grep -qx 'etc/hostname' "$h" && grep -qx 'Ciudad_Falsa' "$h" &&
   ok "the engine's tar-split: read as its decoded headers (names, owners), the base64 JSON out" || fail "tar-split: $(cat "$h" 2>&1 | head -5)"
 ! grep -q zoneinfo "$h" && ok "and its world members (the zone catalog) left out, as in a layer" || fail "the zone catalog is in the decoded headers"
-for c in extra size dotdot pad trailer nulname spare v7tail jsonkey unknown whiteout dirmismatch symmismatch hardmissing regsymlink; do   # an entry the diff does not match, a name out of it, bytes read nowhere: fail
+for c in extra size dotdot pad trailer nulname spare v7tail jsonkey unknown whiteout dirmismatch symmismatch hardmissing regsymlink firstterm midterm longtail xpad; do   # an entry the diff does not match, a name out of it, bytes read nowhere: fail
   rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; tarsplit "bbbb$c" "cache-$c" "$c"
   python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >"$tmp/out2" 2>&1 && fail "a tar-split entry that is not in the layer ($c) passed" ||
     { grep -q "tar-split of layer bbbb$c: .*\(riding-along\|hostname\|escape.*out of the layer\|not NUL\|after its end\|spare\|v7\|key\|type\|wh.gone\|etc/hard\)" "$tmp/out2" && ok "tar-split, $c: fails, naming the layer" || fail "$c: $(cat "$tmp/out2")"; }
@@ -212,7 +235,7 @@ done
 rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; tarsplit cccc1111 cache-w worldowner; python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >/dev/null 2>&1
 grep -qx Ciudad_Falsa "$t/var/lib/docker/image/overlay2/layerdb/sha256/cccc1111/tar-split.headers.txt" 2>/dev/null &&
   ok "a zone catalog member's owner is still in the decoded headers" || fail "a catalog member's owner was dropped with its name"
-for c in paxterm gnameterm jsonname; do   # a pax record, a group name and the JSON's own name (audit 0.5 S9) reach the decoded headers
+for c in paxterm gnameterm jsonname xname; do   # a pax record, a group name and the JSON's own name (audit 0.5 S9) reach the decoded headers
   rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; tarsplit "eeee$c" "cache-$c" "$c"; python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >/dev/null 2>&1
   grep -aq Ciudad_Falsa "$t/var/lib/docker/image/overlay2/layerdb/sha256/eeee$c/tar-split.headers.txt" 2>/dev/null && ok "tar-split, $c: in the decoded headers" || fail "tar-split, $c: not in the decoded headers"
 done

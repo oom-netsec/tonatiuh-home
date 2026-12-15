@@ -40,13 +40,16 @@ lm=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Last mounted on: *//p
 case $lm in / | "<not available>") ok "the root file system's last-mounted field holds no build path" ;;
   *) fail "the root file system's last-mounted field holds a path (${#lm} characters): the build's mount point" ;; esac
 # and the raw bytes of the whole image (verification 0.5 VS1): a copy of the superblock in the journal, a deleted file in free blocks
-# or slack is in no file the guardian reads. Counted, never printed. Under sudo the home is the caller's; root's own would match
-# Raspberry Pi OS itself
+# or slack is in no file the guardian reads. Counted, never printed. Under sudo the home and the user are the caller's; root's own would
+# match Raspberry Pi OS itself. Any case, only the forms that point at the build machine (0.5b ruling on XS1): the home, /home/<user>,
+# ~<user>, <user>@<this host>, the build cache; the bare user name alone is no term
 testing=; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || testing=1
 h=$HOME; [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || h=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+u=$(id -un); [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || u=$SUDO_USER; host=$(hostname 2>/dev/null)
 terms=${TONATIUH_PRIVATE_TERMS:-${TONATIUH_PRIVADOS:-}}; [ -n "$testing" ] || terms=
-{ echo .cache/tonatiuh-producto; if [ -n "$terms" ]; then printf '%s\n' $terms; else case $h in / | /root | '') ;; *) echo "$h" ;; esac; fi; } >"$T/raw-terms"
-n=$(grep -caF -f "$T/raw-terms" "$T/imagen.img"); e=$?
+{ echo .cache/tonatiuh-producto; if [ -n "$terms" ]; then printf '%s\n' $terms; else case $h in / | /root | '') ;; *) echo "$h" ;; esac
+  case $u in root | '') ;; *) printf '%s\n' "/home/$u" "~$u"; [ -z "$host" ] || echo "$u@$host" ;; esac; fi; } >"$T/raw-terms"
+n=$(grep -caiF -f "$T/raw-terms" "$T/imagen.img"); e=$?
 if [ "$e" -ge 2 ]; then fail "could not read the image's raw bytes"
 elif [ "$n" = 0 ]; then ok "the image's raw bytes hold no build path nor the home (journal and free blocks included)"
 else fail "the image's raw bytes hold $n build path(s) or the home, outside any file (the root file system's journal or free blocks)"; fi
@@ -100,10 +103,14 @@ else
     # the VM's in its place, apt lists; each as the base image has it, or absent as in the base
     same() { if [ -L "$M/$1" ] || [ -L "$T/base/$1" ]; then [ "$(readlink "$M/$1")" = "$(readlink "$T/base/$1")" ]
       elif [ -e "$M/$1" ] || [ -e "$T/base/$1" ]; then sudo cmp -s "$M/$1" "$T/base/$1"; fi; }
-    vm=; while IFS= read -r f; do same "$f" || vm="$vm /$f"; done < <(printf '%s\n' usr/sbin/policy-rc.d etc/.resolv.conf.tonatiuh etc/resolv.conf
+    vm=; while IFS= read -r f; do same "$f" || vm="$vm /$f"; done < <(printf '%s\n' usr/sbin/policy-rc.d etc/.resolv.conf.tonatiuh etc/resolv.conf etc/dpkg/dpkg.cfg.d/tonatiuh-no-docs
       cd "$M" && sudo find var/lib/apt/lists -type f 2>/dev/null)
     [ -z "$vm" ] && ok "nothing left of the VM that put the engine in (policy-rc.d, resolver, apt lists as the base has them)" ||
       fail "left by the VM that put the engine in:$(cut -d' ' -f1-6 <<<"$vm")"
+    # the engine's packages: no docs or man pages, only copyright files (engine-in-image.sh's dpkg exclusion; 0.5b ruling)
+    docs=$(cd "$a" && find usr/share/doc usr/share/man \( -type f -o -type l \) ! -path 'usr/share/doc/*/copyright' 2>/dev/null | sort)
+    [ -z "$docs" ] && ok "the build added no docs or man pages (only copyright files)" ||
+      fail "the build added $(wc -l <<<"$docs") docs or man pages (no dpkg exclusion?), e.g. $(head -2 <<<"$docs" | tr '\n' ' ')"
   else fail "could not mount the base image"; fi
 fi
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"
@@ -117,13 +124,15 @@ unpack() {
   for n in $(seq 1 12); do
     more=0
     while IFS= read -r -d '' f; do
-      x=$f.d
+      x=$f.d k=$(od -An -tx1 -N6 "$f" 2>/dev/null | tr -d ' \n')
+      case $k in 1f8b* | fd377a585a00 | 28b52ffd* | 425a68* | 504b0304* | 504b0506* | 30373037303[127]) ;;
+        *) [ "$(od -An -c -j257 -N5 "$f" 2>/dev/null | tr -d ' ')" = ustar ] || continue ;; esac   # not an archive: its .d is a plain folder
       if [ -e "$x" ] || [ -L "$x" ]; then   # one this unpacked before (its list); one the image brought is red (audit 0.5 S4)
         grep -qxF "$x" "$T/unpacked" "$T/refused" ||
           { fail "${x#"$a"/} is already next to ${f#"$a"/} in the image: that archive cannot be opened and checked"; echo "$x" >>"$T/refused"; }
         continue
       fi
-      case $(od -An -tx1 -N6 "$f" 2>/dev/null | tr -d ' \n') in
+      case $k in
         1f8b*) mkdir "$x" && gzip -dc "$f" >"$x/x" ;; fd377a585a00) mkdir "$x" && xz -dc "$f" >"$x/x" ;;
         28b52ffd*) mkdir "$x" && zstd -qdc "$f" >"$x/x" ;; 425a68*) mkdir "$x" && bzip2 -dc "$f" >"$x/x" ;;
         504b0304* | 504b0506*) mkdir "$x" && unzip -qq "$f" -d "$x" ;;
@@ -131,8 +140,7 @@ unpack() {
         30373037303[127]) mkdir "$x" && e=$(python3 -I "$root/release/tools/cpio-end.py" "$f") &&
           (cd "$x" && cpio -id --no-absolute-filenames --no-preserve-owner --quiet) <"$f" &&
           { [ "$e" -ge "$(stat -c %s "$f")" ] || tail -c +$((e + 1)) "$f" >"$f.after-trailer"; } ;;
-        *) [ "$(od -An -c -j257 -N5 "$f" 2>/dev/null | tr -d ' ')" = ustar ] || continue
-          mkdir "$x" && tar -xf "$f" -C "$x" --no-same-owner --no-same-permissions ;;
+        *) mkdir "$x" && tar -xf "$f" -C "$x" --no-same-owner --no-same-permissions ;;   # ustar, checked above
       esac 2>/dev/null || fail "could not open ${f#"$a"/}: what is inside it cannot be checked"
       echo "$x" >>"$T/unpacked"; chmod -R u+rwX "$x" 2>/dev/null; more=1
     done < <(find "$a" -type f -print0)

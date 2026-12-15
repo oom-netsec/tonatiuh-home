@@ -3,13 +3,13 @@
 # was tested was lost). With a fake repo: fake CI, build and matrix; only what rehearse.sh does with their results is tested.
 set -u
 # the maintainer's own blocklist (all.sh exports it) would win over the test's: the test uses only its own
-unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA TONATIUH_REPO_URL TONATIUH_FROM TONATIUH_FROM_04
+unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA TONATIUH_REPO_URL TONATIUH_FROM TONATIUH_FROM_04 TONATIUH_FROM_02
 R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; failed=0
 r=$tmp/repo; mkdir -p "$r/release/ci" "$r/release/matrix" "$tmp/bin"
 cp "$R/release/rehearse.sh" "$R/release/env.sh" "$r/release/"; echo 9.9.9 >"$r/release/version"
 # the fakes fail when their flag file exists in $tmp: ci-fails, matrix-fails, build-fails-once (only the first build), bad-sum
 printf '#!/bin/sh\necho "$TONATIUH_BLOCKLIST" >"%s/list-seen"; echo "${LEAKED:-}" >"%s/leak-seen"\n[ ! -f "%s/ci-fails" ] || exit 2\n' "$tmp" "$tmp" "$tmp" >"$r/release/ci/all.sh"
-printf '#!/bin/sh\necho "$*" >"%s/matrix-args"\necho "${TONATIUH_FROM:-}" >"%s/from-seen"\necho "${TONATIUH_FROM_04:-}" >"%s/from04-seen"\nprintf "| cell1 | abc | verde |\\n" >release/matrix/result-9.9.md\n[ ! -f "%s/matrix-fails" ] || exit 1\n' "$tmp" "$tmp" "$tmp" "$tmp" >"$r/release/matrix/matrix.sh"
+printf '#!/bin/sh\necho "$*" >"%s/matrix-args"\necho "${TONATIUH_FROM:-}" >"%s/from-seen"\necho "${TONATIUH_FROM_04:-}" >"%s/from04-seen"\necho "${TONATIUH_FROM_02:-}" >"%s/from02-seen"\nprintf "| cell1 | abc | verde |\\n" >release/matrix/result-9.9.md\n[ ! -f "%s/matrix-fails" ] || exit 1\n' "$tmp" "$tmp" "$tmp" "$tmp" "$tmp" >"$r/release/matrix/matrix.sh"
 cat >"$r/release/build.sh" <<C
 #!/bin/sh
 NO_REPRO=$tmp/no-repro
@@ -46,12 +46,17 @@ echo package-0.3.1 >"$tmp/from.tar.gz"; export TONATIUH_FROM=$tmp/from.tar.gz
 if TONATIUH_LISTA_NEGRA="$tmp/blocklist" PATH="$tmp/bin:$PATH" "$r/release/rehearse.sh" >"$tmp/s" 2>&1; then echo "  ✗ without TONATIUH_FROM_04 it should stop"; failed=1
 else grep -q 'TONATIUH_FROM_04' "$tmp/s" && echo "  ✓ without TONATIUH_FROM_04 it stops" || { echo "  ✗ stopped for something else: $(tail -1 "$tmp/s")"; failed=1; }; fi
 echo package-0.4.0 >"$tmp/from04.tar.gz"; export TONATIUH_FROM_04=$tmp/from04.tar.gz
+# and from 0.2.0 built from its tag (verification 0.5b XT1): without TONATIUH_FROM_02, no rehearsal either
+if TONATIUH_LISTA_NEGRA="$tmp/blocklist" PATH="$tmp/bin:$PATH" "$r/release/rehearse.sh" >"$tmp/s" 2>&1; then echo "  ✗ without TONATIUH_FROM_02 it should stop"; failed=1
+else grep -q 'TONATIUH_FROM_02' "$tmp/s" && echo "  ✓ without TONATIUH_FROM_02 it stops" || { echo "  ✗ stopped for something else: $(tail -1 "$tmp/s")"; failed=1; }; fi
+echo package-0.2.0 >"$tmp/from02.tar.gz"; export TONATIUH_FROM_02=$tmp/from02.tar.gz
 LEAKED=yes TONATIUH_LISTA_NEGRA="$tmp/blocklist" PATH="$tmp/bin:$PATH" "$r/release/rehearse.sh" >"$tmp/s" 2>&1 || { echo "  ✗ rehearsing failed: $(tail -2 "$tmp/s")"; exit 1; }
 [ -f "$tmp/leak-seen" ] && [ -z "$(cat "$tmp/leak-seen")" ] && echo "  ✓ the caller's other variables do not reach the CI (env -i)" || { echo "  ✗ a caller's variable reached the CI"; failed=1; }
 [ "$(cat "$tmp/matrix-args" 2>/dev/null)" = "--full release/output/tonatiuh-9.9.9.tar.gz" ] && echo "  ✓ the full matrix runs on the package" || { echo "  ✗ the matrix ran as: $(cat "$tmp/matrix-args" 2>/dev/null)"; failed=1; }
 [ "$(cat "$tmp/list-seen" 2>/dev/null)" = "$tmp/blocklist" ] && echo "  ✓ the CI gets the blacklist (through env -i)" || { echo "  ✗ the CI did not get the blacklist"; failed=1; }
 [ "$(cat "$tmp/from-seen" 2>/dev/null)" = "$TONATIUH_FROM" ] && echo "  ✓ the matrix gets TONATIUH_FROM (through env -i)" || { echo "  ✗ the matrix did not get TONATIUH_FROM: $(cat "$tmp/from-seen" 2>/dev/null)"; failed=1; }
 [ "$(cat "$tmp/from04-seen" 2>/dev/null)" = "$TONATIUH_FROM_04" ] && echo "  ✓ the matrix gets TONATIUH_FROM_04 (through env -i)" || { echo "  ✗ the matrix did not get TONATIUH_FROM_04: $(cat "$tmp/from04-seen" 2>/dev/null)"; failed=1; }
+[ "$(cat "$tmp/from02-seen" 2>/dev/null)" = "$TONATIUH_FROM_02" ] && echo "  ✓ the matrix gets TONATIUH_FROM_02 (through env -i)" || { echo "  ✗ the matrix did not get TONATIUH_FROM_02: $(cat "$tmp/from02-seen" 2>/dev/null)"; failed=1; }
 [ "$(cat "$tmp/url-seen" 2>/dev/null)" = "$TONATIUH_REPO_URL" ] && echo "  ✓ the build gets TONATIUH_REPO_URL (through env -i)" || { echo "  ✗ the build did not get TONATIUH_REPO_URL: $(cat "$tmp/url-seen" 2>/dev/null)"; failed=1; }
 c=$(git -C "$r" rev-parse HEAD)
 [ -f "$r/release/output/rehearsed-$c" ] && echo "  ✓ leaves the seal" || { echo "  ✗ no seal"; failed=1; }
@@ -71,6 +76,9 @@ grep -qx "imagen $(cut -d' ' -f1 "$r/release/output/$img.sha256" 2>/dev/null) $i
 grep -qx '| cell1 | abc | verde |' "$r/release/output/result-9.9.md" 2>/dev/null &&
   grep -qx "matriz $(sha256sum <"$r/release/output/result-9.9.md" | cut -d' ' -f1) result-9.9.md" "$r/release/output/rehearsed-$c" &&
   echo "  ✓ the matrix's results are kept next to the seal, which names them by their sum" || { echo "  ✗ the matrix's results: $(ls "$r/release/output"; cat "$r/release/output/rehearsed-$c")"; failed=1; }
+# verification 0.5b: the seal holds those lines and no other (a second «matriz» or «imagen» line would let another file pass)
+[ "$(cut -d' ' -f1 "$r/release/output/rehearsed-$c" | tr '\n' ' ')" = "CI, paquete imagen offline offline matriz " ] &&
+  echo "  ✓ the seal has exactly its six lines" || { echo "  ✗ the seal's lines: $(cat "$r/release/output/rehearsed-$c")"; failed=1; }
 grep -q 'reproducible: two builds' "$tmp/s" && echo "  ✓ builds twice in two clones and compares" || { echo "  ✗ no second build"; failed=1; }
 # a failing step, a dirty tree or a package that does not match its sum: no seal (audit 0.4, R11)
 no_seal() {  # <case> <flag file in $tmp, or «dirty»> <text expected in the output>

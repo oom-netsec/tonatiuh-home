@@ -13,7 +13,7 @@ The image's engine keeps each layer's tar headers in var/lib/docker/image/overla
 JSON, unpacked by check.sh to <file>.d/): read as its decoded headers instead (tar-split.headers.txt, the world's members left out),
 and every entry has to be in that layer's diff (overlay2/<cache-id>/diff) with its size, so nothing rides there that the layer lacks.
 Usage: python3 -I world.py <tree> <the folders check.sh unpacked, one per line>   (changes the tree in place; prints what it took out)"""
-import base64, hashlib, io, json, os, posixpath, shutil, struct, sys, tarfile, zipfile, zlib
+import base64, hashlib, io, json, os, posixpath, re, shutil, struct, sys, tarfile, zipfile, zlib
 
 posix_join = lambda a, b: posixpath.normpath(posixpath.join(a, b))
 
@@ -60,6 +60,13 @@ def tzif_block(b, version, wide):
     return 44 + timec * (t + 1) + typec * 6 + charc + leap * (t + 4) + isstd + isut
 
 
+# a TZif footer (RFC 8536 3.3): empty, or a POSIX TZ string (zone names of 3 to 6 characters, as zic writes them; version 3 times
+# up to ±167 h), nothing else (verification 0.5b XS4: free text there would ride out of the check with Go's catalog)
+_NAME, _OFF = r"(?:[A-Za-z]{3,6}|<[A-Za-z0-9+-]{3,6}>)", r"[+-]?\d{1,3}(?::\d{2}){0,2}"
+_DATE = rf"(?:J\d{{1,3}}|\d{{1,3}}|M\d{{1,2}}\.\d\.\d)(?:/{_OFF})?"
+FOOTER = re.compile(rf"(?:{_NAME}{_OFF}(?:{_NAME}(?:{_OFF})?(?:,{_DATE},{_DATE})?)?)?")
+
+
 def tzif(b):
     # a real TZif file (RFC 8536) and nothing after it (audit 0.5 S10, verification 0.5 VS5): a version 1 file is exactly its block;
     # version 2+ has a second block with 64-bit times and a footer, a TZ string between two newlines, and then its end
@@ -70,7 +77,7 @@ def tzif(b):
     if m is None:
         return False
     f = b[n + m:]
-    return len(f) >= 2 and f[:1] == f[-1:] == b"\n" and b"\n" not in f[1:-1] and all(32 < c < 127 for c in f[1:-1])
+    return len(f) >= 2 and f[:1] == f[-1:] == b"\n" and FOOTER.fullmatch(f[1:-1].decode("ascii", "replace")) is not None
 
 
 def contiguous(z, data, cd):
@@ -268,11 +275,20 @@ def tarsplit(tree):
                 ts.drain()
             out += [n.encode("utf-8", "surrogateescape") for n in ts.names if not world(n.removeprefix("./").rstrip("/"))]   # read too
             problems += [f"tar-split of layer {lid}: {x}" for x in ts.odd]
-            for a, z in heads:   # every header block, raw: the first (a pax or GNU long-name one, or the member's) and the member's own
-                for p0 in {a, z - 512}:
-                    blk = next((data[p0 - st:p0 - st + 512] for st, data in ts.segments if st <= p0 < st + len(data)), b"")
-                    if len(blk) == 512:
-                        problems += [f"tar-split of layer {lid}: {x}" for x in raw_header(blk)]
+            at = lambda p, n: b"".join(d[max(p - st, 0):p + n - st] for st, d in ts.segments if st < p + n and p < st + len(d))
+            for a, z in heads:   # every header block of the chain, raw (verification 0.5b XS3): pax and GNU long-name ones, then the member's
+                p = a
+                while len(blk := at(p, 512)) == 512:
+                    problems += [f"tar-split of layer {lid}: {x}" for x in raw_header(blk)]
+                    if p >= z - 512:
+                        break
+                    # an extended header: tarfile reads neither its own string fields (they go to the decoded headers) nor what follows
+                    # the first NUL of its data, nor its padding: both must be NUL
+                    out += [blk[o:o + n].split(b"\0")[0] for o, n in FIELDS]
+                    size = int(blk[124:136].strip(b" \0") or b"0", 8); x = at(p + 512, size + -size % 512)
+                    if x[size:].strip(b"\0") or b"\0" in x[:size] and x[x.index(b"\0"):size].strip(b"\0"):
+                        problems.append(f"tar-split of layer {lid}: bytes after its end in an extended header's data at {p + 512}")
+                    p += 512 + len(x)
             for start, data in ts.segments:   # every byte of a segment that no header covers: NUL
                 left = bytearray(data)
                 for a, z in heads:

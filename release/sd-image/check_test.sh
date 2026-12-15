@@ -2,8 +2,8 @@
 # check.sh without root: a fake mount copies a tree built here. Green with everything in order; red if the guardian does not get to run
 # (unreadable blocklist: exits 2), if the package is not one sealed by a rehearsal, or if the image's copy does not equal the sealed one.
 set -u
-# the maintainer's own blocklist (all.sh exports it) would win over the test's: the test uses only its own
-unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA
+# the maintainer's own blocklist (all.sh exports it) and private terms would win over the test's: the test uses only its own
+unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA TONATIUH_PRIVATE_TERMS TONATIUH_PRIVADOS
 R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'chmod -R u+rwX "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT; failures=0
 ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
 echo "check the SD image (without root)"
@@ -52,7 +52,7 @@ t, r, case = sys.argv[1:]; cache = "c0ffee000000"; e = f"{r}/var/lib/docker/over
 lt = io.BytesIO()   # the layer as the package carries it: a tar of its diff (one layer: its chain id is its diff id)
 with tarfile.open(fileobj=lt, mode="w", format=tarfile.PAX_FORMAT) as a:
     for p in sorted(os.path.relpath(os.path.join(w, n), e) for w, ds, fs in os.walk(e) for n in ds + fs):
-        a.add(os.path.join(e, p), arcname=p, recursive=False, filter=lambda i: i.replace(uid=0, gid=0, uname="root", gname="root", mtime=0))
+        a.add(os.path.join(e, p), arcname=p, recursive=False, filter=lambda i: i.replace(uname="root", gname="root", mtime=0))   # its owners: the files' (0.5b XS2 compares them)
 layer = lt.getvalue(); diff = "sha256:" + hashlib.sha256(layer).hexdigest()
 body = json.dumps({"rootfs": {"type": "layers", "diff_ids": [diff]}}).encode(); h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
 with tarfile.open(fileobj=b, mode="w:gz") as a:
@@ -121,7 +121,8 @@ PY2
   # «raw-build», «raw-home»: a build path or the home in the image's raw bytes, 1 MiB in (a journal block of the root file system,
   # far from its superblock), in no file the guardian reads (verification 0.5 VS1)
   { echo "image"; case ${1:-} in raw-*) head -c 1048576 /dev/zero
-      if [ "$1" = raw-build ]; then printf '/home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz\0'; else printf '/home/fulano/x\0'; fi ;; esac; } |
+      case $1 in raw-build) printf '/home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz\0' ;; raw-root) printf '/root/.profile\0' ;;
+        *) printf '%s/x\0' "$tmp/home" ;; esac ;; esac; } |
     xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 }
 mkdir -p "$tmp/s" "$tmp/seals"; echo "Ciudad_Falsa" >"$tmp/blocklist"
@@ -194,8 +195,16 @@ tree; echo /home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz >"$t
 # verification 0.5 VS1: the raw bytes of the whole image too (the root file system's journal and free blocks): counted, never printed
 tree raw-build; seal; run "$tmp/blocklist" && fail "a build path in the image's raw bytes passed" ||
   { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q someone "$tmp/out" && ok "a build path in a journal-like block, in no file: red, and not printed" || fail "raw build path: $(grep ✗ "$tmp/out")"; }
-tree raw-home; seal; TONATIUH_PRIVATE_TERMS="/home/fulano" run "$tmp/blocklist" && fail "the home in the image's raw bytes passed" ||
-  { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q fulano "$tmp/out" && ok "the home in the image's raw bytes, in no file: red, and not printed" || fail "raw home: $(grep ✗ "$tmp/out")"; }
+# verification 0.5b XS1: as in production, no TONATIUH_PRIVATE_TERMS: the home itself is the term; under sudo, the caller's (getent),
+# never root's; a home of / or /root is no term (it would match Raspberry Pi OS itself). Only the raw scan's own line is looked at
+tree raw-home; seal; run "$tmp/blocklist" && fail "the home in the image's raw bytes passed" ||
+  { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q "$tmp/home" "$tmp/out" && ok "the home in the image's raw bytes, in no file: red, and not printed" || fail "raw home: $(grep ✗ "$tmp/out")"; }
+fake id '[ "$1" = -u ] && echo 0 || exec /usr/bin/id "$@"'; mkdir -p "$tmp/roothome"
+sudo_run() { printf '#!/bin/sh\necho "someone:x:1000:1000::%s:/bin/bash"\n' "$1" >"$F/getent"; chmod +x "$F/getent"; SUDO_USER=someone HOME2=$tmp/roothome run "$tmp/blocklist"; }
+sudo_run "$tmp/home"; grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ok "under sudo, the caller's home (not root's) in the raw bytes: red" || fail "raw home under sudo: $(grep 'raw bytes' "$tmp/out")"
+tree raw-root; seal
+for hh in /root /; do sudo_run "$hh"; grep -q 'raw bytes hold no build path' "$tmp/out" && ok "a home of «$hh» is no raw term: green" || fail "home $hh as a raw term: $(grep 'raw bytes' "$tmp/out")"; done
+rm -f "$F/id" "$F/getent"
 # the CA bundle in an engine layer: the same narrow exemption as in a packed layer; the same encoded form elsewhere in it: red
 tree engine-ca; seal; run "$tmp/blocklist" && ok "the CA bundle in an engine layer, an encoded form by chance: green" || fail "engine CA: $(grep ✗ "$tmp/out")"
 tree engine-ca-other; seal; run "$tmp/blocklist" && fail "an encoded form elsewhere in an engine layer passed" ||

@@ -52,7 +52,7 @@ t, r, case = sys.argv[1:]; cache = "c0ffee000000"; e = f"{r}/var/lib/docker/over
 lt = io.BytesIO()   # the layer as the package carries it: a tar of its diff (one layer: its chain id is its diff id)
 with tarfile.open(fileobj=lt, mode="w", format=tarfile.PAX_FORMAT) as a:
     for p in sorted(os.path.relpath(os.path.join(w, n), e) for w, ds, fs in os.walk(e) for n in ds + fs):
-        a.add(os.path.join(e, p), arcname=p, recursive=False, filter=lambda i: i.replace(uid=0, gid=0, uname="root", gname="root", mtime=0))
+        a.add(os.path.join(e, p), arcname=p, recursive=False, filter=lambda i: i.replace(uname="root", gname="root", mtime=0))   # its owners: the files' (0.5b XS2 compares them)
 layer = lt.getvalue(); diff = "sha256:" + hashlib.sha256(layer).hexdigest()
 body = json.dumps({"rootfs": {"type": "layers", "diff_ids": [diff]}}).encode(); h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
 with tarfile.open(fileobj=b, mode="w:gz") as a:

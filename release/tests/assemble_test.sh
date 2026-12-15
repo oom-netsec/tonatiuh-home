@@ -13,8 +13,9 @@ printf 'version=9.9.9\n' >"$tmp/p/9.9.9/version.txt"; printf '#!/bin/sh\necho "i
 printf '#!/bin/sh\necho "tonatiuh $*" >>"%s/ran"\n' "$tmp" >"$tmp/p/9.9.9/tonatiuh"
 tar -C "$tmp/p" -czf "$out/tonatiuh-9.9.9.tar.gz" 9.9.9; echo image | xz >"$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; echo "docker.io 26.1.5" >"$out/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt"
 (cd "$out" && sha256sum tonatiuh-9.9.9.tar.gz >tonatiuh-9.9.9.tar.gz.sha256 && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
-printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\nimagen %s tonatiuh-9.9.9-raspberrypi-arm64.img.xz\noffline pi-imagen-sin-red green\noffline pi-imagen-sin-red-sin-router green\n' \
-  "$(sha256sum "$out/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" "$(sha256sum "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" | cut -d' ' -f1)" >"$out/rehearsed-abc"
+printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\nimagen %s tonatiuh-9.9.9-raspberrypi-arm64.img.xz\noffline pi-imagen-sin-red green\noffline pi-imagen-sin-red-sin-router green\nmatriz %s result-9.9.md\n' \
+  "$(sha256sum "$out/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" "$(sha256sum "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" | cut -d' ' -f1)" \
+  "$(printf '| cell1 | abc | verde |\n' | tee "$out/result-9.9.md" | sha256sum | cut -d' ' -f1)" >"$out/rehearsed-abc"
 "$R/release/tools/get-for.sh" "$R/release/get.sh" "$tmp/key.pub" "http://127.0.0.1:$port/r" 9.9.9 >"$out/get.sh"   # stamped with the package's version
 asm() { rm -rf "$tmp/pub"; TONATIUH_TEST=1 TONATIUH_RELEASE_PUB="$tmp/key.pub" "$R/release/assemble.sh" "$out" "$tmp/pub" >"$tmp/s" 2>&1; }
 asm || fail "assemble.sh failed: $(tail -3 "$tmp/s")"
@@ -42,6 +43,12 @@ for drop in '^imagen ' 'sin-red green' 'sin-router green'; do
   cp "$tmp/seal.keep" "$out/rehearsed-abc"; sed -i "/$drop/d" "$out/rehearsed-abc"
   asm && fail "assembled with the seal's «$drop» line missing" || { grep -qE 'image|offline' "$tmp/s" && ok "the seal without «$drop»: refused" || fail "seal without $drop: $(tail -1 "$tmp/s")"; }
 done; cp "$tmp/seal.keep" "$out/rehearsed-abc"
+# verification 0.5b (G4): the matrix's results the seal names by their sum are next to it, unchanged
+for bad in drop edit; do
+  if [ "$bad" = drop ]; then sed -i '/^matriz /d' "$out/rehearsed-abc"; else echo edited >>"$out/result-9.9.md"; fi
+  asm && fail "assembled with the matrix's results $bad" || { grep -q 'matrix' "$tmp/s" && ok "the matrix's results not the sealed ones ($bad): refused" || fail "matrix $bad: $(tail -1 "$tmp/s")"; }
+  cp "$tmp/seal.keep" "$out/rehearsed-abc"; printf '| cell1 | abc | verde |\n' >"$out/result-9.9.md"
+done
 cp "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256" "$tmp/sha.keep"; sed -i 's/^./0/; s/^0/1/' "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
 asm && fail "an image that does not match its .sha256 was assembled" || { grep -q 'sha256' "$tmp/s" && ok "an image that does not match its .sha256: refused" || fail "bad sum: $(tail -1 "$tmp/s")"; }; cp "$tmp/sha.keep" "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
 # audit 0.5 S17: the engine's package versions go with the image; without them nothing is assembled

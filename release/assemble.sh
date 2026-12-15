@@ -23,6 +23,9 @@ seal=$(grep -lsx "paquete $(sha256sum "$src/$p" | cut -d' ' -f1) $p" "$src"/rehe
 # the image too, with both offline cells green, in that same seal (audit 0.5 S5, G4)
 grep -qx "imagen $(sha256sum "$src/$img" | cut -d' ' -f1) $img" "$seal" || die "$img is not the image the rehearsal sealed with $p (no «imagen» line with its sum)"
 for c in pi-imagen-sin-red pi-imagen-sin-red-sin-router; do grep -qx "offline $c green" "$seal" || die "the seal does not record the offline cell $c green"; done
+# and the matrix's results it names by their sum are next to it, unchanged: a swapped result is caught here, not by hand (verification 0.5b, G4)
+res=result-${v%.*}.md; [ -f "$src/$res" ] && grep -qx "matriz $(sha256sum <"$src/$res" | cut -d' ' -f1) $res" "$seal" ||
+  die "$src/$res is not the matrix's results the rehearsal sealed (no «matriz» line with its sum)"
 # get.sh as build.sh makes it: an https Releases URL and the release key (a test copy, with its local URL and test key, only in tests)
 url='^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+){2,}/releases$'; [ "${TONATIUH_TEST:-}" != 1 ] || url="$url|^http://127\.0\.0\.1:[0-9]+/r$"
 grep -qE "$url" <<<"$(sed -n "s/^RELEASES='\(.*\)'$/\1/p" "$src/get.sh" 2>/dev/null)" ||

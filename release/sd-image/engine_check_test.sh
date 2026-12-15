@@ -20,7 +20,7 @@ def layer(members):   # a layer tar: (name, bytes, or a link target after «->»
             elif d.startswith(b"=>"): i.type = tarfile.LNKTYPE; i.linkname = d[2:].decode(); a.addfile(i)
             else: i.size = len(d); a.addfile(i, io.BytesIO(d))
     raw = b.getvalue(); h = hashlib.sha256(raw).hexdigest(); open(f"{t}/layers/{h}.tar", "wb").write(raw); return h
-base = layer([("etc", None), ("etc/os-release", b"ID=x\n")])
+base = layer([(".", None), ("etc", None), ("etc/os-release", b"ID=x\n")])   # a root entry «.», as real layer tars have
 core = layer([("usr", None), ("usr/bin", None), ("usr/bin/core", b"bin\n"), ("usr/bin/c", b"->core"), ("usr/bin/core2", b"=>usr/bin/core")])
 with tarfile.open(f"{t}/images-arm64.tar.gz", "w:gz") as a:
     def add(name, data):

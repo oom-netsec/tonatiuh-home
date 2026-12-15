@@ -33,7 +33,7 @@ def layer_files(f):
     with tarfile.open(fileobj=r, mode="r|") as t:
         for m in t:
             n = m.name.removeprefix("./").rstrip("/"); b = os.path.basename(n)
-            if not n or b == ".wh..wh..opq":   # the layer's own root («./»), or an opaque marker
+            if n in ("", ".") or b == ".wh..wh..opq":   # the layer's own root («./» or «.»), or an opaque marker
                 continue
             if b.startswith(".wh."):
                 out[os.path.join(os.path.dirname(n), b[4:])] = ("whiteout",)

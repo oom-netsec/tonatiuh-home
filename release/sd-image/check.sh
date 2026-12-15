@@ -117,13 +117,15 @@ unpack() {
   for n in $(seq 1 12); do
     more=0
     while IFS= read -r -d '' f; do
-      x=$f.d
+      x=$f.d k=$(od -An -tx1 -N6 "$f" 2>/dev/null | tr -d ' \n')
+      case $k in 1f8b* | fd377a585a00 | 28b52ffd* | 425a68* | 504b0304* | 504b0506* | 30373037303[127]) ;;
+        *) [ "$(od -An -c -j257 -N5 "$f" 2>/dev/null | tr -d ' ')" = ustar ] || continue ;; esac   # not an archive: its .d is a plain folder
       if [ -e "$x" ] || [ -L "$x" ]; then   # one this unpacked before (its list); one the image brought is red (audit 0.5 S4)
         grep -qxF "$x" "$T/unpacked" "$T/refused" ||
           { fail "${x#"$a"/} is already next to ${f#"$a"/} in the image: that archive cannot be opened and checked"; echo "$x" >>"$T/refused"; }
         continue
       fi
-      case $(od -An -tx1 -N6 "$f" 2>/dev/null | tr -d ' \n') in
+      case $k in
         1f8b*) mkdir "$x" && gzip -dc "$f" >"$x/x" ;; fd377a585a00) mkdir "$x" && xz -dc "$f" >"$x/x" ;;
         28b52ffd*) mkdir "$x" && zstd -qdc "$f" >"$x/x" ;; 425a68*) mkdir "$x" && bzip2 -dc "$f" >"$x/x" ;;
         504b0304* | 504b0506*) mkdir "$x" && unzip -qq "$f" -d "$x" ;;
@@ -131,8 +133,7 @@ unpack() {
         30373037303[127]) mkdir "$x" && e=$(python3 -I "$root/release/tools/cpio-end.py" "$f") &&
           (cd "$x" && cpio -id --no-absolute-filenames --no-preserve-owner --quiet) <"$f" &&
           { [ "$e" -ge "$(stat -c %s "$f")" ] || tail -c +$((e + 1)) "$f" >"$f.after-trailer"; } ;;
-        *) [ "$(od -An -c -j257 -N5 "$f" 2>/dev/null | tr -d ' ')" = ustar ] || continue
-          mkdir "$x" && tar -xf "$f" -C "$x" --no-same-owner --no-same-permissions ;;
+        *) mkdir "$x" && tar -xf "$f" -C "$x" --no-same-owner --no-same-permissions ;;   # ustar, checked above
       esac 2>/dev/null || fail "could not open ${f#"$a"/}: what is inside it cannot be checked"
       echo "$x" >>"$T/unpacked"; chmod -R u+rwX "$x" 2>/dev/null; more=1
     done < <(find "$a" -type f -print0)

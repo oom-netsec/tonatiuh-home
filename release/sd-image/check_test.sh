@@ -86,7 +86,8 @@ PY2
   [ "${1:-}" = added-log ] && { mkdir -p "$r/var/log/apt"; echo "Commandline: wifi Ciudad_Falsa" >"$r/var/log/apt/history.log"; }
   # «predot»: an archive with a folder <archive>.d already next to it in the image (audit 0.5 S4); «decoy-ca»: a plain folder named
   # *.tar.d, not an unpacked layer, with an encoded form of the blocklist in a CA bundle (S11)
-  [ "${1:-}" = predot ] && { mkdir -p "$tmp/pd/etc" "$r/etc/x.tar.d"; echo "wifi Ciudad_Falsa" >"$tmp/pd/etc/wpa.conf"; tar -C "$tmp/pd" --owner=0 --group=0 -cf "$r/etc/x.tar" etc; }
+  [ "${1:-}" = predot ] && { mkdir -p "$tmp/pd/etc" "$r/etc/x.tar.d"; echo "wifi Ciudad_Falsa" >"$tmp/pd/etc/wpa.conf"; tar -C "$tmp/pd" --owner=0 --group=0 -cf "$r/etc/x.tar" etc
+    echo 'umask 022' >"$r/etc/profile"; mkdir -p "$r/etc/profile.d"; }   # and a plain file with its .d (not an archive: never red)
   # audit 0.5 S19: cases the guards below were never seen to catch
   case ${1:-} in
     opt-installed) mkdir -p "$r/opt/tonatiuh" ;;
@@ -153,7 +154,7 @@ tree tarsplit-extra; seal; run "$tmp/blocklist" && fail "a tar-split entry the l
 tree added-log; seal; run "$tmp/blocklist" && fail "the blocklist in a log the build wrote (var/log) passed" ||
   { grep -q 'the guardian found: .*var/log/apt/history.log:1:blocklist' "$tmp/out" && ok "the blocklist in a file the build wrote outside the old folders (var/log): red" || fail "added log: $(grep ✗ "$tmp/out")"; }
 tree predot; seal; run "$tmp/blocklist" && fail "an archive with a <archive>.d already next to it passed" ||
-  { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread" || fail "predot: $(grep ✗ "$tmp/out")"; }
+  { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread; a plain file's .d (etc/profile.d) is not" || fail "predot: $(grep ✗ "$tmp/out")"; }
 tree decoy-ca; seal; run "$tmp/blocklist" && fail "a CA bundle in a plain *.tar.d folder got the layer's exemption" ||
   { grep -q 'the guardian found: .*decoy.tar.d/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded' "$tmp/out" && ok "a plain folder named *.tar.d is not a layer: its CA bundle gets no exemption" || fail "decoy CA: $(grep ✗ "$tmp/out")"; }
 # verification 0.5 VS3, S2: what the build left under run/ or dev/, or only as a name, and what the VM left, is red

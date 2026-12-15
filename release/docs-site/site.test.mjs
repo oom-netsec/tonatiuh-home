@@ -299,9 +299,9 @@ test('publish: the same content twice is not an error; a failed copy puts the ch
   const { t, list, git, publish, head } = ghPages('pubt-'); const env = { TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true', TONATIUH_BLOCKLIST: list };
   assert.equal(publish('<p>x</p>', env).status, 0); const h = head();
   const again = publish('<p>x</p>', env); assert.equal(again.status, 0, again.out); assert.equal(head(), h); assert.match(again.out, /nothing new/);
-  // a cp that fails when it copies into the checkout
-  const bin = join(t, 'bin'); mkdirSync(bin);
-  writeFileSync(join(bin, 'cp'), `#!/bin/sh\ncase "$*" in *"${join(t, 'pages')}/v9.9.9") exit 1;; esac\nexec /usr/bin/cp "$@"\n`, { mode: 0o755 });
+  // a cp that fails halfway when it copies into the checkout: a new file is already there (untracked: only git clean takes it away)
+  const bin = join(t, 'bin'); mkdirSync(bin); const dest = join(t, 'pages/v9.9.9');
+  writeFileSync(join(bin, 'cp'), `#!/bin/sh\ncase "$*" in *"${dest}") mkdir -p "${dest}"; echo half > "${dest}/new.html"; exit 1;; esac\nexec /usr/bin/cp "$@"\n`, { mode: 0o755 });
   assert.notEqual(publish('<p>y</p>', { ...env, PATH: `${bin}:${process.env.PATH}` }).status, 0, 'a failed copy went green');
   assert.equal(head(), h); assert.equal(git('status', '--porcelain'), '', 'the checkout was left dirty');
   assert.equal(readFileSync(join(t, 'pages/v9.9.9/index.html'), 'utf8'), '<p>x</p>', 'the published version was lost');

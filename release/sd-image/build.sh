@@ -64,7 +64,10 @@ fsck
 # far (the VM's). Dropped now, its blocks are free and the zeros below overwrite them; the last write (fuse2fs, which writes no
 # journal) runs with none, and a new one (tune2fs zeroes its blocks: measured with e2fsprogs 1.47.4) comes after the shrink
 # (verification 0.5 VS1)
-tune2fs -O ^has_journal "$p2f" >/dev/null
+# The orphan file (Raspberry Pi OS has one) needs the journal: tune2fs drops it with it, clearing its inode in the superblock; left to
+# e2fsck, the feature goes and the inode stays, and the kernel refuses whatever file later gets it (0.5b, the real image)
+orphan=; tune2fs -l "$p2f" 2>/dev/null | grep -qE '^Filesystem features:.* orphan_file( |$)' && orphan=orphan_file
+tune2fs -O "${orphan:+^$orphan,}^has_journal" "$p2f" >/dev/null
 fs_up "$p2f" "$M"
 
 # zeros in the free space (compresses better), unmount, shrink the file system and the partition, trim the image
@@ -80,7 +83,7 @@ blocks=$(( minimum + 2 * 1024 * 1024 * 1024 / bsize ))
 current=$(tune2fs -l "$p2f" 2>/dev/null | sed -n 's/^Block count: *//p'); [ -n "$current" ] || { echo "could not read the file system's size" >&2; exit 1; }
 [ "$blocks" -lt "$current" ] || blocks=$current
 resize2fs "$p2f" "$blocks" >/dev/null
-tune2fs -O has_journal "$p2f" >/dev/null
+tune2fs -O "has_journal${orphan:+,$orphan}" "$p2f" >/dev/null
 # ext4 keeps where it was last mounted (audit 0.5 S1). / is what a running Pi records anyway
 tune2fs -M / "$p2f" >/dev/null
 # the partition is adjusted in the image file: the file system back in it, and the slack after it zeros (no old bytes there)

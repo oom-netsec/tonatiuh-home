@@ -41,6 +41,13 @@ lm=$(dumpe2fs -h "$T/p2.ext4" 2>/dev/null | sed -n 's/^Last mounted on: *//p')
 case $lm in '') fail "could not read the root file system's last-mounted field" ;;
   / | "<not available>") ok "the root file system's last-mounted field holds no build path" ;;
   *) fail "the root file system's last-mounted field holds a path (${#lm} characters): the build's mount point" ;; esac
+# an orphan file named in the superblock (its inode at 0x280) with the feature off (compat 0x1000, at 0x5C): the kernel refuses whatever
+# file later gets that inode (0.5b, the real image: e2fsck turned the feature off and kept the inode; SSH never came up). dumpe2fs does not print it
+sb() { od -An -tu4 -j $((1024 + $1)) -N4 "$T/p2.ext4" 2>/dev/null | tr -d ' '; }
+oi=$(sb 0x280); fc=$(sb 0x5C)
+if [ -z "$oi" ] || [ -z "$fc" ]; then fail "could not read the root file system's superblock"
+elif [ "$oi" != 0 ] && [ $((fc & 0x1000)) = 0 ]; then fail "the root file system's superblock names an orphan file (inode $oi) with the feature off: the kernel refuses that inode"
+else ok "the root file system's superblock names no orphan file without its feature"; fi
 # and the raw bytes of the whole image (verification 0.5 VS1): a copy of the superblock in the journal, a deleted file in free blocks
 # or slack is in no file the guardian reads. Counted, never printed. Under sudo the home and the user are the caller's; root's own would
 # match Raspberry Pi OS itself. Any case, only the forms that point at the build machine (0.5b ruling on XS1): the home, /home/<user>,

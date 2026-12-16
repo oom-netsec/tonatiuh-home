@@ -61,4 +61,9 @@ rm -f "$tmp/r.md"; STEPS=7 MINIMUM=0 run env
   ok "the result file's header: in English" || fail "the result file's header: $(head -4 "$tmp/r.md" | tr '\n' ' ')"
 spanish=$(cd "$here" && grep -nE '# Matriz|Celda|Paquete|Resultado \||Duración|Detalle|(res=|finish |=)(verde|rojo)\b|«En tu red»' matrix.sh pi-real.sh cell.sh camera.sh from-0*.sh | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#')
 [ -z "$spanish" ] && ok "the matrix scripts write no Spanish into a result file" || fail "Spanish written into a result file: $spanish"
+# the get: cells on Alpine: curl first, as a user must on a real (https) Release; BusyBox's wget ignores no_proxy and asked the
+# laptop's proxy for the fake Release, which refused it (verification 0.5c)
+get=$(sed -n '/^if \[ "$mode" = get \]; then/,/^fi/p' "$here/cell.sh")
+grep -qE 'command -v curl .*apk add .*curl' <<<"$get" && ok "get: cells: curl installed first where the VM has only BusyBox's wget (Alpine)" ||
+  fail "get: cells: nothing installs curl first on Alpine (BusyBox's wget ignores no_proxy)"
 echo; [ "$failures" -eq 0 ] && echo "matrix: all green" || echo "matrix: $failures failed"; [ "$failures" -eq 0 ]

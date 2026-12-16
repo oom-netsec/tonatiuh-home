@@ -23,4 +23,10 @@ for f in docs/installation.md docs/es/instalacion.md; do
   grep -qE '132 (days|días)' "$R/$f" && ! grep -qE '\b(397|400) (days|días)' "$R/$f" && ok "$f: a clock up to 132 days behind, no 397/400" || fail "$f: the clock paragraph does not give 132 days, or still says 397/400"
   grep -qE '3600 (days|días)' "$R/$f" && grep -qE '7[.,]7 (years|años)' "$R/$f" && ok "$f: the CA root's limit (3600 days, about 7.7 years)" || fail "$f: no known limit for the edge's CA root"
 done
+# verification 0.5c: get.sh refuses BusyBox's wget, so on Alpine the reader installs curl first; said with the command, before the
+# one-line install
+for f in README.md README.es.md docs/installation.md docs/es/instalacion.md; do
+  a=$(grep -n -m1 'apk add curl' "$R/$f" | cut -d: -f1); b=$(grep -n -m1 'download/get.sh | sh' "$R/$f" | cut -d: -f1)
+  [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ok "$f: «apk add curl» for Alpine, before the one-line install" || fail "$f: no «apk add curl» before the one-line install"
+done
 echo "failures: $failures"; [ "$failures" = 0 ]

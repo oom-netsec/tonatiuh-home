@@ -62,6 +62,8 @@ sudo install -d -m 700 "$T/pi/root/.ssh"; sudo install -m 600 "$T/key.pub" "$T/p
 sudo ln -sf /lib/systemd/system/ssh.service "$T/pi/etc/systemd/system/multi-user.target.wants/ssh.service"
 # the Pi's clock 30 days behind, as an image built a month earlier and never online (audit 0.5 S7): the RTC below, and fake-hwclock
 behind=$(date -u -d '30 days ago' '+%Y-%m-%d %H:%M:%S'); printf '%s\n' "$behind" | sudo tee "$T/pi/etc/fake-hwclock.data" >/dev/null
+# and what systemd moves the clock up to at boot (the base's timesync clock file, clock-epoch if any) as old: else the base's date wins
+for c in var/lib/systemd/timesync/clock usr/lib/clock-epoch; do [ ! -e "$T/pi/$c" ] || sudo touch -d "$behind UTC" "$T/pi/$c"; done
 MTOOLS_SKIP_CHECK=1 mtype -i "$T/pi.img@@$((p1 * 512))" ::/tonatiuh-first-run.txt 2>/dev/null | grep -q 'One-time code' && fail "the image already carries a first-run note"
 [ -x "$T/pi/usr/bin/docker" ] || fail "the image has no engine (/usr/bin/docker)"
 fs_down "$T/pi" && fs_down "$T/deb" || fail "could not let go of the images' file systems"

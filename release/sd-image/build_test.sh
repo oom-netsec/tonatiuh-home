@@ -126,6 +126,9 @@ grep -q "What it does NOT prove: the Pi's own boot chain" "$R/release/sd-image/o
 grep -q 'the first run failed' "$R/release/sd-image/offline-test.sh" && ok "the offline cell needs the first run to finish the first time (audit 0.5 S6)" || fail "offline-test.sh accepts failed first runs"
 grep -q -- '-rtc base=' "$R/release/sd-image/offline-test.sh" && grep -q 'fake-hwclock.data' "$R/release/sd-image/offline-test.sh" && grep -q -- '--cacert' "$R/release/sd-image/offline-test.sh" &&
   ok "the offline cell runs the Pi 30 days behind and checks the edge's certificate against its root with the host's time (audit 0.5 S7)" || fail "offline-test.sh does not check the certificate with a clock behind"
+# 0.5b, the real image: systemd moves the clock up to the base's timesync clock file (and clock-epoch) at boot; both as old as the rest
+grep -q 'for c in var/lib/systemd/timesync/clock usr/lib/clock-epoch; do' "$R/release/sd-image/offline-test.sh" && grep -q 'sudo touch -d "$behind UTC" "$T/pi/$c"' "$R/release/sd-image/offline-test.sh" &&
+  ok "and the files systemd moves the clock up to at boot as old as that" || fail "offline-test.sh leaves the timesync clock file newer than the clock behind"
 grep -q 'restrict=on' "$R/release/sd-image/offline-test.sh" && grep -q 'unshare -rn' "$R/release/sd-image/offline-test.sh" && ! grep -q 'guestfwd' "$R/release/sd-image/offline-test.sh" &&
   ok "and boots with no way out: with a router, in an empty network namespace; without, restrict=on; never a proxy" || fail "offline-test.sh gives the VM a way out"
 # 0.5b ruling: the engine's packages install with docs and man pages excluded (only copyright files), and the exclusion is gone after

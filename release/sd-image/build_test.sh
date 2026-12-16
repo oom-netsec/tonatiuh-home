@@ -148,6 +148,21 @@ d30=$(date -d '30 days ago' +%s); d10=$(date -d '10 days ago' +%s)
 [ "$(grep ': true$' "$tmp/o6" | tr '\n' '|')" = "clock_behind «$d30»: true|first_run_once «0»: true|downloaded_nothing «0»: true|" ] &&
   ok "the offline cell's checks: 30 days behind, no restarts and no downloads are true; 10 days, restarts, downloads, a failed ssh or no number are false (S6)" ||
   fail "the offline cell's checks: $(grep -v ': false$' "$tmp/o6" | tr '\n' ' ')"
+# verification 0.5c: systemd moves the clock up at boot (its built-in epoch, a clock file); the console says to what. Floor older than 25
+# days: true; newer: false (1), the clock-behind check would mean nothing; the latest line wins; no console or a date it cannot read: false (2)
+( . "$R/release/sd-image/offline-checks.sh"; c=$tmp/console
+  g() { date -u -d "$1" '+%a %Y-%m-%d %H:%M:%S GMT'; }
+  t2() { printf '%s\n' "$2" >"$c"; floor_old "${3:-$c}"; echo "$1: $?"; }
+  t2 none '[    1.302752] rtc-pl031 9010000.pl031: setting system clock to 2026-11-16T02:09:40 UTC (1794794980)'
+  t2 old "[    6.048363] systemd[1]: System time advanced to built-in epoch: $(g '40 days ago')"
+  t2 recent "[    6.048363] systemd[1]: System time advanced to timestamp on /var/lib/systemd/timesync/clock: $(g '10 days ago')"
+  t2 latest "$(printf '[ 6.0] systemd[1]: System time advanced to built-in epoch: %s\n[ 6.1] systemd[1]: System time advanced to timestamp on /usr/lib/clock-epoch: %s' "$(g '10 days ago')" "$(g '40 days ago')")"
+  t2 bad '[ 6.0] systemd[1]: System time advanced to built-in epoch: not a date'
+  t2 missing x "$tmp/no-console" ) >"$tmp/o7" 2>&1
+[ "$(tr '\n' '|' <"$tmp/o7")" = "none: 0|old: 0|recent: 1|latest: 1|bad: 2|missing: 2|" ] &&
+  ok "the clock's floor at boot: older than 25 days passes; newer, the latest of several, an unreadable date or no console fail (0.5c)" ||
+  fail "the clock's floor at boot: $(tr '\n' ' ' <"$tmp/o7")"
+grep -q '^floor=unknown; floor_old "$T/console.log"' "$R/release/sd-image/offline-test.sh" && ok "offline-test.sh checks the floor before the clock" || fail "offline-test.sh does not check the clock's floor"
 grep -q '^\. "$here/offline-checks.sh"$' "$R/release/sd-image/offline-test.sh" && grep -q '^lag=unknown; clock_behind || fail' "$R/release/sd-image/offline-test.sh" &&
   grep -q '^first_run_once || fail' "$R/release/sd-image/offline-test.sh" && grep -q '^downloaded_nothing || fail' "$R/release/sd-image/offline-test.sh" &&
   ok "offline-test.sh uses those checks" || fail "offline-test.sh does not use offline-checks.sh's checks"

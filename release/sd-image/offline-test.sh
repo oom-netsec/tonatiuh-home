@@ -90,6 +90,8 @@ wait_for 2400 "${S[@]}" true || fail "the image did not boot to SSH (console.log
 ok "booted: $("${S[@]}" 'cat /etc/os-release | sed -n "s/^PRETTY_NAME=//p"; uname -r' | tr '\n' ' ')"
 "${S[@]}" 'curl -s --max-time 10 -o /dev/null https://deb.debian.org/ && echo REACHED' | grep -q REACHED && fail "the VM reached the internet"
 ok "no way out: the internet does not answer"
+floor=unknown; floor_old "$T/console.log"; case $? in 0) ;; 2) fail "could not read the dates systemd moved the Pi's clock up to at boot (console.log)" ;;
+  *) fail "systemd moved the Pi's clock up to $(date -u -d "@$floor" '+%Y-%m-%d %H:%M UTC') at boot (its built-in epoch or a clock file), less than 25 days back: with this base the clock-behind check cannot mean anything" ;; esac
 lag=unknown; clock_behind || fail "the Pi's clock is not behind, or could not be read ($lag s): the certificate check below would prove nothing"
 ok "the Pi's clock $((lag / 86400)) days behind the host's (no time server)"
 if [ -n "$router" ]; then   # the router is there and answers on the LAN: the default route goes through it, its MAC is known

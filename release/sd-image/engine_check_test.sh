@@ -130,6 +130,9 @@ engine; k=$(cat "$c0/link"); printf 'l/%s' "$k" >"$c0/lower"; for _ in $(seq 9);
 check && ok "a layer's lower of ten links ($(wc -c <"$c0/lower") characters): green" || fail "a long lower: $(cat "$tmp/out")"
 engine; k=$(cat "$c0/link"); printf 'l/%s' "$k" >"$c0/lower"; for _ in $(seq 290); do printf ':l/%s' "$k" >>"$c0/lower"; done; printf ':free text' >>"$c0/lower"
 red "a lower of valid links past 8192 characters, with text at its end" "/lower"
+# the cap itself (verification 0.5c): only valid links, 300 of them (8699 characters, past Docker's 128 layers): red, never read whole
+engine; k=$(cat "$c0/link"); printf 'l/%s' "$k" >"$c0/lower"; for _ in $(seq 299); do printf ':l/%s' "$k" >>"$c0/lower"; done
+red "a lower of only valid links past 8192 characters ($(wc -c <"$c0/lower"))" "/lower"
 engine; echo x >"$c0/committed"; red "a committed marker that is not empty" "/committed"
 engine; echo x >"$c0/work/work/f"; red "something in a layer's work/" "/work"
 engine; echo x >"$d/overlay2/l/note"; red "a file in overlay2/l" "overlay2/l/note"

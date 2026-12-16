@@ -2,7 +2,7 @@
 # The camera cell (audit 0.4, R9): video end to end through the edge. A fake RTSP camera on the simulated LAN (go2rtc taken out of the
 # installed image, in its own network namespace at 10.66.0.20, fed by ffmpeg's testsrc in H.264), enrolled the way the web app does it
 # (test, enroll, password), and watched the way the web app does it: the short-lived permission, then go2rtc's WebSocket signalling
-# through the edge with WebRTC (webrtc-probe, the edge's certificate pinned). One step; it takes «En tu red»'s place.
+# through the edge with WebRTC (webrtc-probe, the edge's certificate pinned). One step; it takes «On your network»'s place.
 # Runs after the first run (cell.sh's cookie jar holds the admin's session) and before the reboot.
 cam_ip=10.66.0.20 cam_port=8554 cam_mac=00:00:5e:00:53:0c
 cam_user=camara cam_pass=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')

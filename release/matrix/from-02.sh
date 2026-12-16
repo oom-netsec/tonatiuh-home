@@ -5,7 +5,7 @@
 # pinned in from-0.2.0.sha256, whose one-line format takes no comment) is installed with its own installer and given data (the account and a device); its own
 # «actualizar» goes to the sealed 0.3.1 and 0.3.1's to the published 0.4.0, as a user did; then get.sh, with a PATH that has no
 # tonatiuh on it, must update it, never install over it. Green only if the data is kept, the «done» record is there afterwards and a
-# second get.sh says it is up to date. Three steps; cell.sh goes on with «En tu red», the reboot and the uninstall.
+# second get.sh says it is up to date. Three steps; cell.sh goes on with «On your network», the reboot and the uninstall.
 for f in "$from02" "$from03" "$from"; do
   scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$f" root@127.0.0.1:/root/ || fail "${f##*/} was not copied"
   "${S[@]}" "cd /root && tar xzf ${f##*/}" || fail "${f##*/} was not unpacked"

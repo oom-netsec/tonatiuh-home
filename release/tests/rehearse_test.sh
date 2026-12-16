@@ -9,7 +9,7 @@ r=$tmp/repo; mkdir -p "$r/release/ci" "$r/release/matrix" "$tmp/bin"
 cp "$R/release/rehearse.sh" "$R/release/env.sh" "$r/release/"; echo 9.9.9 >"$r/release/version"
 # the fakes fail when their flag file exists in $tmp: ci-fails, matrix-fails, build-fails-once (only the first build), bad-sum
 printf '#!/bin/sh\necho "$TONATIUH_BLOCKLIST" >"%s/list-seen"; echo "${LEAKED:-}" >"%s/leak-seen"\n[ ! -f "%s/ci-fails" ] || exit 2\n' "$tmp" "$tmp" "$tmp" >"$r/release/ci/all.sh"
-printf '#!/bin/sh\necho "$*" >"%s/matrix-args"\necho "${TONATIUH_FROM:-}" >"%s/from-seen"\necho "${TONATIUH_FROM_04:-}" >"%s/from04-seen"\necho "${TONATIUH_FROM_02:-}" >"%s/from02-seen"\nprintf "| cell1 | abc | verde |\\n" >release/matrix/result-9.9.md\n[ ! -f "%s/matrix-fails" ] || exit 1\n' "$tmp" "$tmp" "$tmp" "$tmp" "$tmp" >"$r/release/matrix/matrix.sh"
+printf '#!/bin/sh\necho "$*" >"%s/matrix-args"\necho "${TONATIUH_FROM:-}" >"%s/from-seen"\necho "${TONATIUH_FROM_04:-}" >"%s/from04-seen"\necho "${TONATIUH_FROM_02:-}" >"%s/from02-seen"\nprintf "| cell1 | abc | green |\\n" >release/matrix/result-9.9.md\n[ ! -f "%s/matrix-fails" ] || exit 1\n' "$tmp" "$tmp" "$tmp" "$tmp" "$tmp" >"$r/release/matrix/matrix.sh"
 cat >"$r/release/build.sh" <<C
 #!/bin/sh
 NO_REPRO=$tmp/no-repro
@@ -73,7 +73,7 @@ grep -qx "imagen $(cut -d' ' -f1 "$r/release/output/$img.sha256" 2>/dev/null) $i
   (cd "$r/release/output" && sha256sum -c "$img.sha256" >/dev/null 2>&1) && [ -s "$r/release/output/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt" ] &&
   echo "  ✓ the seal records the image's sum and both offline cells; the image and its engine versions are next to it" || { echo "  ✗ the seal: $(cat "$r/release/output/rehearsed-$c" 2>/dev/null)"; failed=1; }
 # audit 0.5 G4: the matrix's results outlive the clone, next to the seal, and the seal names them by their sum
-grep -qx '| cell1 | abc | verde |' "$r/release/output/result-9.9.md" 2>/dev/null &&
+grep -qx '| cell1 | abc | green |' "$r/release/output/result-9.9.md" 2>/dev/null &&
   grep -qx "matriz $(sha256sum <"$r/release/output/result-9.9.md" | cut -d' ' -f1) result-9.9.md" "$r/release/output/rehearsed-$c" &&
   echo "  ✓ the matrix's results are kept next to the seal, which names them by their sum" || { echo "  ✗ the matrix's results: $(ls "$r/release/output"; cat "$r/release/output/rehearsed-$c")"; failed=1; }
 # verification 0.5b: the seal holds those lines and no other (a second «matriz» or «imagen» line would let another file pass)

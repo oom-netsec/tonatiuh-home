@@ -5,7 +5,7 @@
 # First an update made to fail on purpose has to go back to 0.3 with its data; then the real one. Green only if every piece of data
 # survives under its 0.4 name (audit 0.4, M1-M7), the host has its 0.4 names, a copy of the 0.3 tree was kept, and agents are heard:
 # the v1 agent on its Spanish topic, the same agent on the v2 topic, and a new agent enrolled on 0.4 (M3).
-# Three steps; cell.sh goes on with «En tu red», the reboot and the uninstall.
+# Three steps; cell.sh goes on with «On your network», the reboot and the uninstall.
 fv=$(tar -xzOf "$from" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 [[ $fv =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "FROM: $fv is not a valid version"
 scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$from" root@127.0.0.1:/root/ || fail "the $fv package was not copied"

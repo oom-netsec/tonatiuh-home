@@ -6,7 +6,7 @@ mapfile -d '' scripts < <(git ls-files -z 'release/*.sh' 'release/tonatiuh' '.gi
 "$(release/tools/fetch.sh shellcheck)" -S warning -x -P SCRIPTDIR "${scripts[@]}"; echo "  ✓ shellcheck (${#scripts[@]} scripts)"
 # install.sh and the CLI run in sh (Alpine has no bash)
 "$(release/tools/fetch.sh shellcheck)" -S warning -s sh release/install.sh release/tonatiuh release/images/mosquitto/watcher.sh; echo "  ✓ POSIX sh: install.sh, tonatiuh and the watcher"
-for g in "${scripts[@]}"; do [[ $g =~ ^release/(env.sh|contract/|tests/installer/common.sh|lab/common.sh|lab/targets/|matrix/from-02.sh|matrix/from-03.sh|matrix/from-04.sh|matrix/camera.sh) ]] || [ -x "$g" ] || { echo "  ✗ $g is not executable"; exit 1; }; done
+for g in "${scripts[@]}"; do [[ $g =~ ^release/(env.sh|contract/|tests/installer/common.sh|lab/common.sh|lab/targets/|matrix/from-02.sh|matrix/from-03.sh|matrix/from-04.sh|matrix/camera.sh|sd-image/fs.sh|sd-image/offline-checks.sh) ]] || [ -x "$g" ] || { echo "  ✗ $g is not executable"; exit 1; }; done
 release/guardian/guardian_test.sh >/dev/null; echo "  ✓ the guardian turns red on what it must"
 for r in 172.31.250 172.31.251; do NETWORK_BASE=$r python3 -I release/tests/policy.py >/dev/null; done; echo "  ✓ container policy"
 release/tests/watcher_test.sh >/dev/null; release/tests/broker_acl_test.sh >/dev/null; echo "  ✓ mosquitto watcher and the collector's ACL (agents v1 and v2)"

@@ -24,4 +24,8 @@ check "the probe is called with a pinned fingerprint" grep -q -- '-fingerprint '
 check "the probe call never skips TLS verification" bash -c '! grep -qE -- "(^|[[:space:]])(-k|--insecure)([[:space:]]|$)|InsecureSkipVerify|-insecure" <<<"$1"' _ "$probe"
 check "the probe's evidence goes into the ok step" bash -c 'grep -v "^[[:space:]]*#" "$1" | grep -E "^[[:space:]]*ok " | grep -q "probe"' _ "$c"
 check "webrtc-probe's go test (a loopback pion peer over an in-process WebSocket)" bash -c 'source "$1/../env.sh" && cd "$1/../tools/webrtc-probe" && test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./... >/dev/null' _ "$here"
+# verification 0.5c: a mirror that fails once (Cisco's openh264 for Fedora) is not the camera cell's failure: ffmpeg's install is tried
+# up to 3 times, the package metadata refreshed in between, all of it in ffmpeg.log
+check "ffmpeg's install is tried up to 3 times, refreshing the metadata in between" bash -c 'code=$(grep -v "^[[:space:]]*#" "$1")
+  grep -A4 "for attempt in 1 2 3; do" <<<"$code" | grep -q "ffmpeg.log" && grep -q "dnf clean metadata" <<<"$code" && grep -q "ffmpeg_ok" <<<"$code"' _ "$c"
 exit "$failures"

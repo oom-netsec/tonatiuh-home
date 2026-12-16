@@ -24,7 +24,9 @@ device() {
     in_ns ip route add default via 10.66.0.1
   }
   if [ $# -gt 0 ] && ! pgrep -f "$2" >/dev/null; then
-    (cd "$S" && setsid nsenter --net="/run/netns/$n" "$@" </dev/null >"/var/log/simulado-$n.log" 2>&1 &)
+    # the redirections on the whole background job, not only on setsid: bash (Fedora's sh) keeps a shell for «cd && …», and that
+    # shell must not hold the caller's output, or ssh never returns (verification 0.5c)
+    (cd "$S" && exec setsid nsenter --net="/run/netns/$n" "$@") </dev/null >"/var/log/simulado-$n.log" 2>&1 &
   fi
 }
 device modem 10.66.0.254 fe python3 "$S/modem.py"

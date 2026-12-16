@@ -15,9 +15,15 @@ cam_user=camara cam_pass=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')
   fail "webrtc-probe was not copied to the VM"
 
 # ffmpeg from the distro's own packages (Fedora: ffmpeg-free, with Cisco's openh264 for H.264), through the proxy
-"${S[@]}" "env $proxy_env sh -c 'if command -v apt-get >/dev/null; then apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends ffmpeg
-  elif command -v dnf >/dev/null; then dnf install -y -q --allowerasing --enablerepo=fedora-cisco-openh264 ffmpeg-free openh264
-  else echo no apt-get or dnf; exit 1; fi'" >"$T/ffmpeg.log" 2>&1 || fail "ffmpeg did not install: $(tail -3 "$T/ffmpeg.log" | tr '\n' ' ')"
+# a mirror that fails once (verification 0.5c: Cisco's openh264 for Fedora) is retried: up to 3 attempts, the metadata refreshed in between
+ffmpeg_ok=0
+for attempt in 1 2 3; do
+  "${S[@]}" "env $proxy_env sh -c 'if command -v apt-get >/dev/null; then apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends ffmpeg
+  elif command -v dnf >/dev/null; then dnf install -y -q --allowerasing --enablerepo=fedora-cisco-openh264 ffmpeg-free openh264 || { dnf clean metadata >/dev/null; exit 1; }
+  else echo no apt-get or dnf; exit 1; fi'" >>"$T/ffmpeg.log" 2>&1 && { ffmpeg_ok=1; break; }
+  echo "(attempt $attempt of 3 failed)" >>"$T/ffmpeg.log"; [ "$attempt" = 3 ] || sleep 30
+done
+[ "$ffmpeg_ok" = 1 ] || fail "ffmpeg did not install in 3 attempts: $(grep -v '^(attempt' "$T/ffmpeg.log" | tail -3 | tr '\n' ' ')"
 
 # no authentication on the fake camera: go2rtc's RTSP server only offers Basic, and Tonatiuh never sends a password in clear text,
 # not even to test (rtsp.ErrBasicOnly). Tonatiuh still gets a user and password (the device's secret): a camera that does not ask

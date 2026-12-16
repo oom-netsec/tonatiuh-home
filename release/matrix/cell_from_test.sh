@@ -90,4 +90,13 @@ out=$(TONATIUH_FROM_02=$tmp/fake-0.2.0.tar.gz TONATIUH_FROM_04=$tmp/fake-0.4.0.t
 grep -q 'env -i PATH=/usr/bin:/bin' "$here/from-02.sh" && grep -q 'fake_release' "$here/from-02.sh" && grep -qF '\"type\": \"done\", \"value\": \"complete\"' "$here/from-02.sh" &&
   grep -q "grep -q 'up to date'" "$here/from-02.sh" && grep -q 'fresh install over the root begun at 0.2.0' "$here/from-02.sh" &&
   echo "  ✓ from-02.sh: get.sh with a reduced PATH, never «Ready», the «done» record after, a second get.sh up to date" || { echo "  ✗ from-02.sh does not check update-not-install, «done» and up to date"; failures=1; }
+# verification 0.5c: the update04 cells' package that fails on purpose still matches its SHA256SUMS, so «tonatiuh update» (which checks
+# the folder first, audit 0.5 T4) takes it and the failure comes after the check: the core never gets healthy and the update goes back
+eval "$(sed -n '/^break_package() {/,/^}/p' "$here/from-04.sh")"
+mkdir -p "$tmp/pk/0.5.0"; cp "$here/../compose/compose.yml" "$tmp/pk/0.5.0/"; echo x >"$tmp/pk/0.5.0/other"; (cd "$tmp/pk/0.5.0" && sha256sum compose.yml other >SHA256SUMS)
+if declare -F break_package >/dev/null && (break_package "$tmp/pk" 0.5.0) >/dev/null 2>&1 && grep -q no-such-path "$tmp/pk/bad/0.5.0/compose.yml" &&
+   (cd "$tmp/pk/bad/0.5.0" && sha256sum -c SHA256SUMS >/dev/null 2>&1) && ! grep -q no-such-path "$tmp/pk/0.5.0/compose.yml"; then
+  echo "  ✓ the package that fails on purpose (update04): core health check broken, SHA256SUMS still matching, the original untouched"
+else echo "  ✗ break_package: missing, or its copy does not match its SHA256SUMS or does not break the core's health check"; failures=1; fi
+grep -q 'tonatiuh update /root/bad/$v --yes' "$here/from-04.sh" && echo "  ✓ from-04.sh updates from that copy" || { echo "  ✗ from-04.sh does not update from /root/bad/<version>"; failures=1; }
 exit "$failures"

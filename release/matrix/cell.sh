@@ -155,6 +155,10 @@ else
 install() { "${S[@]}" "cd /root && env $proxy_env sh $v/install.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
 if [ "$mode" = get ]; then   # design 0.5 §2: with get.sh, from a fake Release on the simulated LAN signed with a one-time key
   fake_release
+  # Alpine: curl first, as a user must on a real (https) Release, where get.sh refuses BusyBox's wget; that wget would also ignore
+  # no_proxy and ask the laptop's proxy for the fake Release (verification 0.5c)
+  "${S[@]}" "command -v curl >/dev/null || ! command -v apk >/dev/null || env $proxy_env apk add -q curl" >>"$T/instalar.log" 2>&1 ||
+    fail "could not install curl before get.sh"
   install() { "${S[@]}" "cd /root && env $proxy_env no_proxy=10.66.0.30 NO_PROXY=10.66.0.30 sh get.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
 fi
 install; e=$? kernel=

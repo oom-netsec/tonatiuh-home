@@ -5,7 +5,7 @@
 # panel with a metric and an «Other device» backup), then updated to this package with «tonatiuh update». First an update made to fail
 # on purpose (this package with its core's health check pointed at a path that does not answer) has to go back to 0.4.0 with its
 # data; then the real one. Green only if every piece of data survives and the agent is heard before and after.
-# Three steps; cell.sh goes on with «En tu red», the reboot and the uninstall.
+# Three steps; cell.sh goes on with «On your network», the reboot and the uninstall.
 fv=$(tar -xzOf "$from" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 [[ $fv =~ ^0\.4\.[0-9]+$ ]] || fail "FROM: $fv is not a 0.4 version"
 scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$from" root@127.0.0.1:/root/ || fail "the $fv package was not copied"

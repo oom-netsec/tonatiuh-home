@@ -34,13 +34,13 @@ from_image="/opt/tonatiuh-package /usr/local/lib/tonatiuh /etc/systemd/system/to
 ok() { step=$((step + 1)); printf '%s\t%s\t%s\n' "$step" "$1" "$2" >>"$T/pasos.tsv"; echo "  ✓ $cell $step. $1: $2"; }
 finish() { # one row in the result (nothing from the LAN) and, unless KEEP=1, no logs
   local res=$1 det=$2 sec=$((SECONDS - t0)) r=${RESULT:-${RESULTADO:-$here/result-pi-real-${v%.*}.md}}
-  # the results file keeps its Spanish header and verde/rojo values: it is the format of the existing result-*.md
-  [ -f "$r" ] || printf '# Matriz %s\n\n| Celda | Paquete | Resultado | Duración | Detalle |\n|---|---|---|---|---|\n' "${v%.*}" >"$r"
+  # the results file is public: English header, green/red values (result-0.1.md and result-0.2.md keep the Spanish ones they were written with)
+  [ -f "$r" ] || printf '# Matrix %s\n\n| Cell | Package | Result | Duration | Evidence |\n|---|---|---|---|---|\n' "${v%.*}" >"$r"
   grep -v "^| $cell |" "$r" >"$r.n"; mv "$r.n" "$r"
   printf '| %s | %s | %s | %d min %02d s | %s |\n' "$cell" "$commit" "$res" $((sec / 60)) $((sec % 60)) "$det" >>"$r"
   [ "$KEEP" = 1 ] || rm -rf "$T"
 }
-fail() { echo "  ✗ $cell: $1"; finish rojo "step $((step + 1)): $1"; exit 1; }
+fail() { echo "  ✗ $cell: $1"; finish red "step $((step + 1)): $1"; exit 1; }
 # on exit without green (a failure or a script error) after installing: it uninstalls anyway and the Pi is left clean (KEEP=1: no)
 remove_prepared() { [ "$PREPARE_IMAGE" = 1 ] && [ -n "${prepared:-}" ] && "${S[@]}" "sudo systemctl disable --now tonatiuh-notice.timer; sudo rm -rf $from_image && sudo systemctl daemon-reload" >/dev/null 2>&1; true; }
 clean_up() {
@@ -174,11 +174,11 @@ if [ -n "$read_only" ]; then
   ok "inert executor" "no PIN and no blocks: it cannot write to any device"
 fi
 
-# «En tu red» on a real LAN: only counted, what it shows is never kept
+# «On your network» on a real LAN: only counted, what it shows is never kept
 count() { api /network/observed | jq '[.. | objects | select(.ip?)] | length' 2>/dev/null || echo 0; }
 until_s=$((SECONDS + 300)); n=0
-until [ "$n" -ge 1 ]; do n=$(count); [ "$n" -ge 1 ] || { [ $SECONDS -lt $until_s ] || fail "«En tu red» empty"; sleep 15; }; done
-ok "«En tu red»" "$n devices seen (count only)"
+until [ "$n" -ge 1 ]; do n=$(count); [ "$n" -ge 1 ] || { [ $SECONDS -lt $until_s ] || fail "«On your network» empty"; sleep 15; }; done
+ok "«On your network»" "$n devices seen (count only)"
 
 if [ -n "$read_only" ]; then
   # ONVIF cameras: only the WS-Discovery Probe (it writes to none)
@@ -275,4 +275,4 @@ ok "uninstalled and the Pi clean" "$(wc -l <"$T/manifiesto.txt") manifest items,
 [ "$step" = "$total" ] || fail "only $step of $total steps happened"
 remove_prepared   # with PREPARE_IMAGE=1, the image's files are removed: the Pi is left as it was
 passed=1; echo "  ✓ $cell: green"
-finish verde "$(cut -f3 "$T/pasos.tsv" | paste -sd ';' | sed 's/|/\//g' | cut -c1-400)"
+finish green "$(cut -f3 "$T/pasos.tsv" | paste -sd ';' | sed 's/|/\//g' | cut -c1-400)"

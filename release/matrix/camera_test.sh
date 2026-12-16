@@ -10,7 +10,7 @@ check() { # <what> <command…>
 }
 code() { grep -v '^[[:space:]]*#' "$c"; }   # without whole-line comments
 check "camera.sh exists and parses" bash -n "$c"
-check "exactly one ok step (it takes «En tu red»'s place among the cell's 7)" test "$(code | grep -cE '(^|[;&|{(]|then|do|else)[[:space:]]*ok ')" = 1
+check "exactly one ok step (it takes «On your network»'s place among the cell's 7)" test "$(code | grep -cE '(^|[;&|{(]|then|do|else)[[:space:]]*ok ')" = 1
 helpers=$(sed -nE 's/^([a-z_]+)\(\) *\{.*/\1/p' "$here/cell.sh")
 check "cell.sh's helpers found (ok, fail, api, web, wait_for)" test "$(grep -cxE 'ok|fail|api|web|wait_for' <<<"$helpers")" = 5
 redefined=$(code | sed -nE 's/^[[:space:]]*([a-z_]+)\(\).*/\1/p' | grep -xF "$helpers")

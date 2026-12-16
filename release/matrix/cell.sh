@@ -1,6 +1,6 @@
 #!/bin/bash
 # One cell of the matrix: a disposable VM of that distro (QEMU, isolated network: no home LAN; internet only through proxy.py),
-# with the simulated LAN inside (simulated-lan.sh). Smoke test: install, home page, claim with the code, «En tu red» with the
+# with the simulated LAN inside (simulated-lan.sh). Smoke test: install, home page, claim with the code, «On your network» with the
 # simulated devices, reboot and have everything come back, uninstall leaving nothing. Stops at the first failure and leaves the diagnostics.
 # With FROM=<older package>: install that one with data and an agent v1, update to this one, and check both survived (from-03.sh).
 # Usage: cell.sh <cell> <tonatiuh-<version>.tar.gz>     (the base image comes from fetch.sh)
@@ -189,15 +189,15 @@ fi
 
 if [ "$mode" = camera ]; then
 # shellcheck source=camera.sh
-source "$here/camera.sh"   # video end to end, in place of «En tu red» (the plain cell proves that one)
+source "$here/camera.sh"   # video end to end, in place of «On your network» (the plain cell proves that one)
 else
 seen() { api /network/observed | jq -r '.. | .ip? // empty' 2>/dev/null | grep -c '^10\.66\.0\.\(10\|11\|254\)$'; }
 until_s=$((SECONDS + 300))
 until [ "$(seen)" -ge 2 ]; do
-  [ $SECONDS -lt $until_s ] || { api /network/observed >"$T/observados.json"; fail "«En tu red» does not show the simulated devices"; }
+  [ $SECONDS -lt $until_s ] || { api /network/observed >"$T/observados.json"; fail "«On your network» does not show the simulated devices"; }
   sleep 10
 done
-ok "«En tu red»" "$(seen) of 3 simulated devices"
+ok "«On your network»" "$(seen) of 3 simulated devices"
 fi
 
 boot1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')

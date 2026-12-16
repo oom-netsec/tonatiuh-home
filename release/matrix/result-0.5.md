@@ -10,5 +10,5 @@ not tested. The image ships as BETA.
 
 ## Cells
 
-| Celda | Paquete | Resultado | Duración | Detalle |
+| Cell | Package | Result | Duration | Evidence |
 |---|---|---|---|---|

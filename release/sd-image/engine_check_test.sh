@@ -125,6 +125,11 @@ c0=$(ls -d "$d"/overlay2/*/lower | head -1); c0=${c0%/lower}
 engine; echo x >"$c0/riding-along"; red "a file beside a layer's diff" "riding-along"
 engine; echo "free text" >"$c0/link"; red "a layer's link that is not a short id" "/link"
 engine; printf 'l/ABC:free text' >"$c0/lower"; red "a layer's lower that is not a list of links" "/lower"
+# a real image: a layer with 7 or more below it has a lower longer than 200 characters (each «l/<26>», joined by «:»)
+engine; k=$(cat "$c0/link"); printf 'l/%s' "$k" >"$c0/lower"; for _ in $(seq 9); do printf ':l/%s' "$k" >>"$c0/lower"; done
+check && ok "a layer's lower of ten links ($(wc -c <"$c0/lower") characters): green" || fail "a long lower: $(cat "$tmp/out")"
+engine; k=$(cat "$c0/link"); printf 'l/%s' "$k" >"$c0/lower"; for _ in $(seq 290); do printf ':l/%s' "$k" >>"$c0/lower"; done; printf ':free text' >>"$c0/lower"
+red "a lower of valid links past 8192 characters, with text at its end" "/lower"
 engine; echo x >"$c0/committed"; red "a committed marker that is not empty" "/committed"
 engine; echo x >"$c0/work/work/f"; red "something in a layer's work/" "/work"
 engine; echo x >"$d/overlay2/l/note"; red "a file in overlay2/l" "overlay2/l/note"

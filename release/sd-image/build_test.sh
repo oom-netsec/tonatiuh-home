@@ -105,6 +105,15 @@ sec=$(sed -n 's/^sfdisk-input [0-9]*,\([0-9]*\)$/\1/p' "$L")
 [ -n "$sec" ] && [ $((sec * 512)) -ge $((bl * 4096)) ] && ok "the partition is not smaller than the file system" || fail "partition of $sec sectors for $bl blocks"
 size=$(xz --robot -l "$tmp/out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" 2>/dev/null | awk '$1 == "totals" { print $5 }')
 [ -n "$size" ] && [ -n "$sec" ] && [ "$size" -ge $(( (1064960 + sec) * 512 )) ] && ok "the image reaches the end of the partition" || fail "the image ($size bytes) does not reach the end of the partition"
+# 0.5b, the real image: a base with an orphan file (it needs the journal). Dropped with the journal by tune2fs (which clears its inode
+# in the superblock), never left for e2fsck (it turns the feature off and keeps the inode, so the kernel refuses whatever file later
+# gets it: SSH never came up), and back with the new journal after the shrink
+fake tune2fs '[ "$1" = -l ] && printf "Filesystem features:      has_journal ext_attr orphan_file metadata_csum\nBlock count: 2000000\nBlock size: 4096\n"; exit 0'
+rm -f "$tmp/out"/*; : >"$L"; run || fail "build failed: $(tail -2 "$tmp/s")"
+awk '/^in-vm / { v = 1 } /^tune2fs -O \^has_journal / { bad = 1 } /^tune2fs -O \^orphan_file,\^has_journal .*\/p2\.ext4$/ && v { j = 1 }
+  /^resize2fs .*\/p2\.ext4 [0-9]+$/ && j { r = 1 } /^tune2fs -O has_journal,orphan_file .*\/p2\.ext4$/ && r { n = 1 } END { exit !(n && !bad) }' "$L" &&
+  ok "a base with an orphan file: dropped with the journal by tune2fs, and back with the new journal after the shrink" ||
+  fail "the orphan file is not dropped and restored with the journal: $(grep -E '^(in-vm|resize2fs|tune2fs -O)' "$L" | tr '\n' ';')"
 # 9. if sfdisk does not say where the partition starts, it stops: no image trimmed to 1 MiB
 fake sfdisk 'exit 0'; rm -f "$tmp/out"/*; : >"$L"
 run && fail "without the partition's start it should not go on" || { [ ! -e "$tmp/out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" ] && ! grep -q '^fuse2fs' "$L" && ok "without the partition's start: stops, nothing touched, no image" || fail "left an image"; }

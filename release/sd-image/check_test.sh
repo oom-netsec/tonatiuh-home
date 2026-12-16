@@ -12,7 +12,8 @@ fake() { printf '#!/bin/bash\n%s\n' "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
 fake sudo 'exec "$@"'; fake umount; fake mountpoint 'exit 1'
 # no block device (0.5b ruling, fs.sh): the partition table of the image file, its ext4 through fuse2fs, its vfat through mtools.
 # By the file argument itself, never by «$*»: a temporary path can hold anything by chance (verification 0.5 VS6)
-fake sfdisk '[ "$1" = -d ] && printf "%s1 : start=        8192, size=      524288, type=c\n%s2 : start=      532480, size=     1000000, type=83\n" "$2" "$2"'
+# partition 2 at sector 16 of the fake image, where tree() writes its superblock ($P2START: elsewhere, past the end)
+fake sfdisk '[ "$1" = -d ] && printf "%s1 : start=        8192, size=      524288, type=c\n%s2 : start=%12s, size=     1000000, type=83\n" "$2" "$2" "${P2START:-16}"'
 fake fuse2fs "echo \"\$*\" >>'$tmp/fuse2fs.log'"'; case "${1##*/}" in base2.ext4) cp -a "$TREE/base/." "$2";; p2.ext4) cp -a "$TREE/root/." "$2";; esac'
 fake mcopy 'for x; do t=$x; done; cp -a "$TREE/boot/." "$t"'
 # the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as dumpe2fs prints it; «EMPTY»: nothing
@@ -135,7 +136,12 @@ PY2
   esac
   # «raw-build», «raw-home»: a build path or the home in the image's raw bytes, 1 MiB in (a journal block of the root file system,
   # far from its superblock), in no file the guardian reads (verification 0.5 VS1)
-  { echo "image"; case ${1:-} in raw-*) head -c 1048576 /dev/zero
+  # the root file system's superblock, 1 KiB into partition 2: zeros but for the orphan file feature (compat 0x1000, at 0x5C) and
+  # the orphan file's inode (at 0x280). «orphan-dangling»: the inode named, the feature off (0.5b, the real image); «orphan-on»: both
+  local fc='\0\0\0\0' oi='\0\0\0\0'; case ${1:-} in orphan-dangling) oi='\014\0\0\0' ;; orphan-on) oi='\014\0\0\0'; fc='\0\020\0\0' ;; esac
+  { echo "image"; head -c $((16 * 512 + 1024 - 6)) /dev/zero; head -c $((0x5C)) /dev/zero; printf "$fc"; head -c $((0x280 - 0x5C - 4)) /dev/zero
+    printf "$oi"; head -c $((1024 - 0x280 - 4)) /dev/zero
+    case ${1:-} in raw-*) head -c 1048576 /dev/zero
       case $1 in raw-build) printf '/home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz\0' ;; raw-root) printf '/root/.profile\0' ;;
         raw-form-*) printf '%s\0' "$RAW" ;;
         *) printf '%s/x\0' "$tmp/home" ;; esac ;; esac; } |
@@ -216,6 +222,13 @@ for lm in / "<not available>"; do tree; echo "$lm" >"$tmp/tree/lastmounted"; sea
 # verification 0.5b: a field that could not be read (nothing from dumpe2fs) is red, never taken as clean
 tree; echo EMPTY >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && fail "an unreadable last-mounted field passed" ||
   { grep -q "could not read the root file system's last-mounted field" "$tmp/out" && ok "an unreadable last-mounted field: red" || fail "empty last-mounted: $(grep ✗ "$tmp/out")"; }
+# the orphan file named in the superblock with its feature off: the kernel refuses whatever file later gets that inode (0.5b, the real
+# image: SSH never came up in the offline cells). Named with the feature on: green. A superblock that cannot be read: red
+tree orphan-dangling; seal; run "$tmp/blocklist" && fail "an orphan file named with its feature off passed" ||
+  { grep -q 'superblock names an orphan file (inode 12) with the feature off' "$tmp/out" && ok "an orphan file named with its feature off: red" || fail "orphan dangling: $(grep ✗ "$tmp/out")"; }
+tree orphan-on; seal; run "$tmp/blocklist" && ok "an orphan file named with its feature on: green" || fail "orphan on: $(grep ✗ "$tmp/out")"
+tree; seal; P2START=99999999 run "$tmp/blocklist" && fail "an unreadable superblock passed" ||
+  { grep -q "could not read the root file system's superblock" "$tmp/out" && ok "an unreadable superblock: red" || fail "unreadable superblock: $(grep ✗ "$tmp/out")"; }
 tree; echo /home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && fail "a build path in the last-mounted field passed" ||
   { grep -q 'last-mounted field holds a path (64 characters):' "$tmp/out" && ! grep -q 'someone\|xxxx' "$tmp/out" && ok "a build path in the last-mounted field: red; only its length is printed, not the path nor its shape (verification 0.5 VS7)" || fail "last-mounted path: $(grep ✗ "$tmp/out")"; }
 # verification 0.5 VS1: the raw bytes of the whole image too (the root file system's journal and free blocks): counted, never printed

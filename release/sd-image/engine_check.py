@@ -22,7 +22,8 @@ FORM = {"link": LINK, "lower": re.compile(r"l/[A-Z0-9]{26}(?::l/[A-Z0-9]{26})*")
 def form(p, name):
     # a small file of the store holds only what the engine writes there
     try:
-        return os.path.isfile(p) and not os.path.islink(p) and FORM[name].fullmatch(open(p, encoding="ascii").read(200)) is not None
+        t = open(p, encoding="ascii").read(8193) if os.path.isfile(p) and not os.path.islink(p) else None   # lower: up to 128 links of 29
+        return t is not None and len(t) <= 8192 and FORM[name].fullmatch(t) is not None
     except (OSError, UnicodeDecodeError):
         return False
 

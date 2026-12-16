@@ -1288,8 +1288,13 @@ config_and_unit() {
     elif same "$f" "$f.installed"; then
       make_file "$f" 644 <"$f.plantilla"; make_file "$f.installed" 644 <"$f.plantilla"; rm -f "$f.plantilla"
     else
-      mv "$f.plantilla" "$f.new"
-      say "$(t "config/$s.json tiene cambios tuyos y se queda; la de $new_version está en config/$s.json.new: pasa lo que te sirva y bórrala." "config/$s.json has your changes and stays; $new_version's is in config/$s.json.new: carry over what you need and delete it.")"
+      mv "$f.plantilla" "$f.new" && record file "$f.new"   # uninstall removes it too (verification 0.5c); recorded once, an older unrecorded one too
+      # with no reference copy (a root begun at 0.1/0.2) nobody can tell whether it was edited: kept, without saying it was (verification 0.5c)
+      if [ -f "$f.installed" ]; then
+        say "$(t "config/$s.json tiene cambios tuyos y se queda; la de $new_version está en config/$s.json.new: pasa lo que te sirva y bórrala." "config/$s.json has your changes and stays; $new_version's is in config/$s.json.new: carry over what you need and delete it.")"
+      else
+        say "$(t "config/$s.json: se quedó tu archivo actual; la configuración nueva de fábrica está en config/$s.json.new: pasa lo que te sirva y bórrala." "config/$s.json: kept your current file; the new default is in config/$s.json.new: carry over what you need and delete it.")"
+      fi
     fi
   done
   setup_startup

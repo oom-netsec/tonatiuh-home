@@ -84,9 +84,17 @@ ok "$fv with data" "account, device $device and its agent, last message $last04;
 
 # a failed update first: this package with its core's health check pointed at a path that does not answer; it has to go back to
 # 0.4.0 with its data (the new version's CLI does the update and the rollback)
-"${S[@]}" "cd /root && rm -rf bad && cp -a $v bad && sed -i 's|http://127.0.0.1:8080/api/v1/live\"\\], interval: 30s, timeout: 5s, retries: 3, start_period: 60s|http://127.0.0.1:8080/api/v1/no-such-path\"], interval: 5s, timeout: 5s, retries: 1, start_period: 5s|' bad/compose.yml && grep -q no-such-path bad/compose.yml" ||
-  fail "could not make the package that fails on purpose"
-"${S[@]}" "cd /root && tonatiuh update /root/bad --yes" >"$T/actualizar-falla.log" 2>&1 && fail "the update with a core that never gets healthy did not fail: $(tail -3 "$T/actualizar-falla.log" | tr '\n' ' ')"
+# break_package <dir> <version>: <dir>/bad/<version>, a copy whose core's health check points at a path that does not answer, its
+# SHA256SUMS line updated: «tonatiuh update» checks the folder first (audit 0.5 T4), so the failure has to come after that check. No
+# package tarball next to it: its signature is not what this tests
+break_package() {
+  (cd "$1" && rm -rf bad && mkdir bad && cp -a "$2" "bad/$2" && cd "bad/$2" &&
+    sed -i 's|http://127.0.0.1:8080/api/v1/live"\], interval: 30s, timeout: 5s, retries: 3, start_period: 60s|http://127.0.0.1:8080/api/v1/no-such-path"], interval: 5s, timeout: 5s, retries: 1, start_period: 5s|' compose.yml &&
+    grep -q no-such-path compose.yml && h=$(sha256sum compose.yml) && sed -i "s|^[0-9a-f]\{64\}  compose.yml\$|$h|" SHA256SUMS &&
+    sha256sum -c SHA256SUMS >/dev/null)
+}
+"${S[@]}" "$(declare -f break_package); break_package /root $v" || fail "could not make the package that fails on purpose"
+"${S[@]}" "cd /root && tonatiuh update /root/bad/$v --yes" >"$T/actualizar-falla.log" 2>&1 && fail "the update with a core that never gets healthy did not fail: $(tail -3 "$T/actualizar-falla.log" | tr '\n' ' ')"
 grep -qE "(se volvió a|it went back to) $fv" "$T/actualizar-falla.log" || fail "the failed update did not say it went back to $fv: $(tail -3 "$T/actualizar-falla.log" | tr '\n' ' ')"
 wait_for 300 healthy || fail "after the failed update, $fv's home page or /api/v1/live do not answer"
 [ "$("${S[@]}" '. /opt/tonatiuh/tonatiuh.env; echo $TONATIUH_VERSION')" = "$fv" ] || fail "after the failed update tonatiuh.env does not say $fv"

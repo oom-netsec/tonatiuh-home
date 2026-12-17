@@ -284,10 +284,23 @@ mirror() {
   i=1
   until "$@"; do
     q=$1; [ "$q" != env ] || q=$3   # «env DEBIAN_FRONTEND=… apt-get …»: what matters is apt-get
+    [ "$q" != zypper_install ] || q=zypper
     [ "$i" -lt 3 ] || die "$(t "el espejo de tu distro falló ($q, 3 intentos); vuelve a intentar en unos minutos." "your distribution's mirror failed ($q, 3 attempts); try again in a few minutes.") $(
       if [ -f "$MANIFEST" ]; then t "Lo hecho está anotado: repetir la misma orden sigue desde ahí, y «sudo sh $HERE/tonatiuh uninstall» lo deshace." "What was done is recorded: running the same command again picks up from there, and «sudo sh $HERE/tonatiuh uninstall» undoes it."; else t "No se tocó nada." "Nothing was touched."; fi)"
     i=$((i + 1)); sleep 10
   done
+}
+
+# zypper_install <package>: zypper exits 106 when it skipped a repository it could not reach (a third-party one, like openh264's),
+# whatever happened to the package; the attempt counts only if the package did install (verification 0.5c)
+zypper_install() {
+  z=$(mktemp) || return 1
+  { zypper --non-interactive install --no-recommends "$1"; echo $? >"$z.rc"; } 2>&1 | tee "$z"
+  e=$(cat "$z.rc"); r=$(sed -n "s/.*Skipping repository '\([^']*\)'.*/\1/p" "$z" | head -1); rm -f "$z" "$z.rc"
+  [ "$e" = 106 ] || return "$e"
+  installed | grep -qx "$1" && return 0
+  say "$(t "zypper se saltó el repositorio «${r:-?}» y $1 no quedó instalado." "zypper skipped the repository «${r:-?}» and $1 did not install.")"
+  return 1
 }
 
 install_packages() { # packages…
@@ -297,7 +310,7 @@ install_packages() { # packages…
     case $PKG_MGR in
       apt) mirror env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$p" ;;   # without git, perl or dnsmasq-base dragged along
       dnf) mirror dnf install -y --setopt=install_weak_deps=False "$p" ;;   # without the recommended ones: docker-compose recommends a whole Docker
-      zypper) mirror zypper --non-interactive install --no-recommends "$p" ;;
+      zypper) mirror zypper_install "$p" ;;
       pacman) mirror pacman -S --noconfirm "$p" ;;
       apk) mirror apk add "$p" ;;
     esac

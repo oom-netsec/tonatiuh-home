@@ -28,4 +28,24 @@ setup fedora-45; : >"$STATE/rpm"; echo 1 >"$STATE/failures"; fake sleep 'exit 0'
 fake dnf 'p=${*: -1}; n=$(cat "$STATE/failures"); if [ "$n" -gt 0 ]; then echo 0 >"$STATE/failures"; echo "Error: Failed to download metadata for repo" >&2; exit 1; fi
   echo "$p" >>"$STATE/rpm"; [ "$p" = podman ] && echo 5.4.0 >"$STATE/podman"; exit 0'
 tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 && grep -q '^Listo:' "$tmp/s" && ok "dnf: one mirror failure and then fine" || fail "dnf did not recover: $(sed -n '$p' "$tmp/s")"
+
+# zypper (openSUSE): a repository it cannot reach (a third-party one, like the openh264 codecs) is skipped, the package installs from
+# the others, and zypper exits 106; that is not a failure, and retrying gets 106 again (verification 0.5c)
+setup opensuse-tumbleweed; : >"$STATE/rpm"; fake sleep 'exit 0'
+fake zypper 'case " $* " in *" install "*) p=${*: -1}; echo "$p" >>"$STATE/rpm"; [ "$p" = podman ] && echo 5.4.0 >"$STATE/podman"
+  echo "Warning: Skipping repository '"'"'Open H.264 Codec'"'"' because of the above error." >&2; exit 106 ;; esac; exit 0'
+tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 && grep -q '^Listo:' "$tmp/s" && ok "zypper: a skipped repository (exit 106) and the package installed: it goes on" || fail "zypper 106: $(sed -n '$p' "$tmp/s")"
+[ "$(grep -c '^zypper .*install' "$LOG")" = 2 ] && ok "zypper: once per package, no retries" || fail "zypper ran install $(grep -c '^zypper .*install' "$LOG") times"
+# 106 says only that a repository was skipped: if the package did not install (it was in that one), the attempt failed, and the
+# message names the repository
+setup opensuse-tumbleweed; : >"$STATE/rpm"; fake sleep 'exit 0'
+fake zypper 'case " $* " in *" install "*) echo "Warning: Skipping repository '"'"'Open H.264 Codec'"'"' because of the above error." >&2; exit 106 ;; esac; exit 0'
+tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 && fail "zypper 106 without the package: it should stop" ||
+  { grep -q 'el espejo de tu distro falló (zypper, 3 intentos)' "$tmp/s" && grep -q 'zypper se saltó el repositorio «Open H.264 Codec» y podman no quedó instalado' "$tmp/s" &&
+    ok "zypper: 106 and the package not installed: fails, naming the skipped repository" || fail "zypper 106 without the package: $(grep -v '^Warning' "$tmp/s" | tail -3)"; }
+[ "$(grep -c '^zypper .*install' "$LOG")" = 3 ] && ok "zypper: that attempt retried, 3 in all" || fail "zypper ran install $(grep -c '^zypper .*install' "$LOG") times"
+# any other failure is still retried and stops
+setup opensuse-tumbleweed; : >"$STATE/rpm"; fake sleep 'exit 0'; fake zypper 'case " $* " in *" install "*) exit 8 ;; esac; exit 0'
+tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 && fail "zypper 8: it should stop" ||
+  { grep -q 'el espejo de tu distro falló (zypper, 3 intentos)' "$tmp/s" && ok "zypper: another failure (8) still stops after 3 attempts" || fail "zypper 8: $(grep tonatiuh: "$tmp/s")"; }
 finish "failing mirror"

@@ -65,3 +65,37 @@ test('the 3D plan leaves drawn, not blank', async ({ page, home }) => {
   const lit = await page.locator('.leaving canvas').first().evaluate((c: HTMLCanvasElement) => { const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n / (c.width * c.height); });
   expect(lit).toBeGreaterThan(0.05);
 });
+
+// ZF1: whatever the copy meets, the navigation goes on.
+// One canvas that fails leaves its place blank and the rest is still copied; a failure in the copy itself takes the copy away at once.
+for (const [what, setup, copied] of [
+  ['a 0×0 canvas', () => { document.querySelector('main')!.append(Object.assign(document.createElement('canvas'), { width: 0, height: 0 })); }, 1],
+  ['a drawImage that throws', () => { document.querySelector('main')!.append(document.createElement('canvas')); CanvasRenderingContext2D.prototype.drawImage = () => { throw new Error('no'); }; }, 1],
+  ['an animation that cannot start', () => { const f = Element.prototype.animate; Element.prototype.animate = function (this: Element, k: any, o: any) { if (this.parentElement?.classList.contains('leaving')) throw new Error('no'); return f.call(this, k, o); }; }, 1],
+] as const)
+  test(`with ${what} on the old page the navigation still completes`, async ({ page, home }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await login(page, home, 'admin', { level: 'plus' });
+    await go(page, home, '/devices');
+    await page.waitForTimeout(1000);
+    await page.evaluate(setup);
+    await page.evaluate(() => { const w = window as any; w.__copies = 0; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if ((n as Element).classList?.contains('leaving')) w.__copies++; }))).observe(document.body, { childList: true, subtree: true }); });
+    await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Ajustes' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Apariencia' })).toBeVisible();
+    await expect(page.locator('.leaving')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).__copies)).toBe(copied);
+    expect(errors).toEqual([]);
+  });
+
+// ZF2: the copy's radios are not in the page's groups: they don't uncheck the original.
+test('a checked radio stays checked, and checked in the copy', async ({ page, home }) => {
+  await login(page, home, 'admin', { level: 'plus' });
+  await go(page, home, '/devices');
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => { const m = document.querySelector('main')!; m.insertAdjacentHTML('beforeend', '<input type="radio" name="probe" value="a"><input type="radio" name="probe" value="b">'); const r = m.querySelector<HTMLInputElement>('[name=probe][value=a]')!; r.checked = true; (window as any).__r = r; });
+  await holds(page);
+  await leaves(page);
+  expect(await page.evaluate(() => [(window as any).__r.checked, (document.querySelector('.leaving input[type=radio]') as HTMLInputElement).checked])).toEqual([true, true]);
+});

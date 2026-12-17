@@ -140,16 +140,25 @@ export const flash = (el: HTMLElement | undefined) => void el?.animate([{ opacit
  *  Not a view transition: while one captures, Chromium sends clicks to <html>. */
 export function leave(el: HTMLElement | undefined) {
   if (!el) return;
-  const r = el.getBoundingClientRect(), frame = document.createElement('div'), copy = document.createElement('div');
+  const frame = document.createElement('div');
+  // Nothing here may stop the navigation: on any failure there is simply no copy.
+  try { copies(el, frame); } catch { frame.remove(); }
+}
+
+function copies(el: HTMLElement, frame: HTMLElement) {
+  const r = el.getBoundingClientRect(), copy = document.createElement('div');
   frame.className = 'leaving';
   frame.inert = true;
   frame.setAttribute('aria-hidden', 'true');
   copy.append(...[...el.childNodes].map((n) => n.cloneNode(true)));
+  // Out of the page's radio groups before it goes in: a checked copy would uncheck the original. It stays checked.
+  for (const x of copy.querySelectorAll('input[type=radio][name]')) x.removeAttribute('name');
   // A clone keeps what was typed and ticked, but not a select's choice, what a canvas drew or a video's frame.
   const pairs = <T extends Element>(sel: string) => { const b = copy.querySelectorAll<T>(sel); return [...el.querySelectorAll<T>(sel)].map((o, i) => [o, b[i]!] as const); };
   for (const [o, c] of pairs<HTMLSelectElement>('select')) for (const [i, x] of [...o.options].entries()) c.options[i]!.selected = x.selected;
   // A WebGL canvas keeps its drawing only within the task that rendered it: `repaint` asks its owner to render now (home/scene.ts).
-  for (const [o, c] of pairs<HTMLCanvasElement>('canvas')) { o.dispatchEvent(new Event('repaint')); c.getContext('2d')?.drawImage(o, 0, 0); }
+  // One that can't be drawn (0×0, say) stays a blank canvas of its size.
+  for (const [o, c] of pairs<HTMLCanvasElement>('canvas')) try { o.dispatchEvent(new Event('repaint')); c.getContext('2d')?.drawImage(o, 0, 0); } catch { /* blank */ }
   for (const [o, c] of pairs<HTMLVideoElement>('video')) c.replaceWith(still(o));
   copy.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;padding:${getComputedStyle(el).padding}`;
   frame.append(copy);
@@ -164,7 +173,8 @@ function still(v: HTMLVideoElement): HTMLCanvasElement {
   const f = Object.assign(document.createElement('canvas'), { width: v.videoWidth || v.clientWidth || 1, height: v.videoHeight || v.clientHeight || 1 }), s = getComputedStyle(v);
   for (const p of ['position', 'inset', 'width', 'height', 'object-fit', 'object-position', 'opacity', 'background-color', 'display', 'border-radius']) f.style.setProperty(p, s.getPropertyValue(p));
   // A cross-origin frame still draws: it only taints the canvas for reading, which nothing does.
-  if (v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) f.getContext('2d')?.drawImage(v, 0, 0, f.width, f.height);
-  else if (v.poster) Object.assign(f.style, { backgroundImage: `url(${JSON.stringify(v.poster)})`, backgroundSize: s.objectFit === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' });
+  let drawn = false;
+  if (v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) try { f.getContext('2d')?.drawImage(v, 0, 0, f.width, f.height); drawn = true; } catch { /* its background, below */ }
+  if (!drawn && v.poster) Object.assign(f.style, { backgroundImage: `url(${JSON.stringify(v.poster)})`, backgroundSize: s.objectFit === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' });
   return f;
 }

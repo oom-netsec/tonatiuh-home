@@ -161,6 +161,8 @@ export function create(canvas: HTMLCanvasElement, al: { frame: (projects: (s: Si
   document.addEventListener('visibilitychange', wakes);
   const lost = (e: Event) => { e.preventDefault(); al.lost(); };
   canvas.addEventListener('webglcontextlost', lost);
+  // The page leaving copies this canvas (motion/choreography.ts leave): its drawing is only readable in the task that rendered it.
+  canvas.addEventListener('repaint', () => r.render(scene, cam));
 
   return {
     render: r,

@@ -145,13 +145,26 @@ export function leave(el: HTMLElement | undefined) {
   frame.inert = true;
   frame.setAttribute('aria-hidden', 'true');
   copy.append(...[...el.childNodes].map((n) => n.cloneNode(true)));
-  // cloning drops what a canvas has drawn: draw it again
-  const drawn = el.querySelectorAll('canvas');
-  copy.querySelectorAll('canvas').forEach((c, i) => { try { c.getContext('2d')?.drawImage(drawn[i]!, 0, 0); } catch { /* a 3D canvas may refuse: it leaves blank */ } });
+  // A clone keeps what was typed and ticked, but not a select's choice, what a canvas drew or a video's frame.
+  const pairs = <T extends Element>(sel: string) => { const b = copy.querySelectorAll<T>(sel); return [...el.querySelectorAll<T>(sel)].map((o, i) => [o, b[i]!] as const); };
+  for (const [o, c] of pairs<HTMLSelectElement>('select')) for (const [i, x] of [...o.options].entries()) c.options[i]!.selected = x.selected;
+  // A WebGL canvas keeps its drawing only within the task that rendered it: `repaint` asks its owner to render now (home/scene.ts).
+  for (const [o, c] of pairs<HTMLCanvasElement>('canvas')) { o.dispatchEvent(new Event('repaint')); c.getContext('2d')?.drawImage(o, 0, 0); }
+  for (const [o, c] of pairs<HTMLVideoElement>('video')) c.replaceWith(still(o));
   copy.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;padding:${getComputedStyle(el).padding}`;
   frame.append(copy);
   el.after(frame);
   const a = copy.animate([{ opacity: 1 }, { opacity: 0.12, offset: 0.55 }, { opacity: 0, transform: 'scale(0.985)', filter: 'blur(8px)' }], { duration: 190, easing: 'ease-in', fill: 'forwards' });
   a.onfinish = a.oncancel = () => frame.remove();
   setTimeout(() => frame.remove(), 1500); // if its end never reports, the old page doesn't stay on top
+}
+
+/** A video's current frame on a canvas laid out like it; with no frame yet, its poster or its background, as the video showed. */
+function still(v: HTMLVideoElement): HTMLCanvasElement {
+  const f = Object.assign(document.createElement('canvas'), { width: v.videoWidth || v.clientWidth || 1, height: v.videoHeight || v.clientHeight || 1 }), s = getComputedStyle(v);
+  for (const p of ['position', 'inset', 'width', 'height', 'object-fit', 'object-position', 'opacity', 'background-color', 'display', 'border-radius']) f.style.setProperty(p, s.getPropertyValue(p));
+  // A cross-origin frame still draws: it only taints the canvas for reading, which nothing does.
+  if (v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) f.getContext('2d')?.drawImage(v, 0, 0, f.width, f.height);
+  else if (v.poster) Object.assign(f.style, { backgroundImage: `url(${JSON.stringify(v.poster)})`, backgroundSize: s.objectFit === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' });
+  return f;
 }

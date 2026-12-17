@@ -35,8 +35,9 @@ Para quien tiene un homelab, para quien hospeda sus propios servicios y para qui
 
 - **«En tu red», sin configurar nada.** Desde el primer minuto ves cada aparato conectado a tu casa: su dirección, su fabricante, si está en línea ahora y cuándo se vio por última vez. Lo nuevo entra a tu inventario solo cuando tú lo apruebas.
 - **La salud de tu internet y de tu router.** Latencia, pérdida y velocidad; si el router se cae, te avisa. Un informe de cuánto tiempo estuviste sin internet y **de quién fue la culpa** (del proveedor o de tu casa), listo para imprimir y reclamar.
+- **Tu router, cortafuegos, controladora Wi-Fi y switches, solo lectura.** OpenWrt, MikroTik RouterOS, OPNsense, UniFi Network, Omada, FRITZ!Box y otros routers con TR-064, Netgear Nighthawk y Orbi, y switches por SNMP, cada uno con un usuario de solo lectura donde el aparato lo tiene. Cada entrada de [Aparatos que Tonatiuh lee](docs/es/devices/README.md) dice hasta dónde se probó.
 - **Tus cámaras ONVIF y RTSP** en una sola pantalla, con el video apagado hasta que lo pides para cuidar tu red.
-- **«Agregar aparato», con *Probar conexión*.** Para técnicos: switches y Wi-Fi Cisco, TP-Link, impresoras 3D Bambu, impresoras por IPP y computadoras con su agente MQTT. Escribes sus datos, pruebas que lee bien y lo guardas; se pone a trabajar al instante, sin reiniciar nada. Cada marca y familia que conoce, y hasta dónde se probó cada una, está en [Aparatos que Tonatiuh lee](docs/es/devices/README.md).
+- **«Agregar aparato», con *Probar conexión*.** Para técnicos: switches y Wi-Fi Cisco, TP-Link, impresoras 3D Bambu, impresoras por IPP y computadoras con su agente MQTT. Escribes sus datos, pruebas que lee bien y lo guardas; se pone a trabajar al instante, sin reiniciar nada.
 - **«Pared» con el plano de tu casa.** Sube tu propio plano y acomoda tus aparatos encima, piso por piso, para una pantalla fija en la pared.
 - **Mirar nunca cambia nada.** Lo que sí cambia algo en un aparato (bloquear a alguien del Wi-Fi, apagar un puerto) pide un **PIN** y queda en la **bitácora**: quién, cuándo y qué pasó.
 

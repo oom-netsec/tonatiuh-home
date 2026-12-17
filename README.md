@@ -34,8 +34,9 @@ Homelabbers, self-hosters, and whoever is the home network's "IT person": anyone
 
 - **"On your network", with nothing to configure.** From the first minute you see every device connected at home: its address, its manufacturer, whether it is online now and when it was last seen. New devices join your inventory only when you approve them.
 - **The health of your internet and your router.** Latency, loss and speed; if the router goes down, it tells you. A report of how long you were offline and **whose fault it was** (your ISP's or your home's), ready to print and send to your ISP.
+- **Your router, firewall, Wi-Fi controller and switches, read-only.** OpenWrt, MikroTik RouterOS, OPNsense, UniFi Network, Omada, FRITZ!Box and other TR-064 routers, Netgear Nighthawk and Orbi, and switches over SNMP, each with a read-only user where the device has one. Every entry in [Supported devices](docs/devices/README.md) says how far it was tested.
 - **Your ONVIF and RTSP cameras** on one screen, with video off until you ask for it, to spare your network.
-- **"Add device", with *Test connection*.** For technicians: Cisco switches and Wi-Fi, TP-Link, Bambu 3D printers, IPP printers and computers with their MQTT agent. Enter its details, test that it reads, and save it; it starts working right away, with no restart. Every brand and family it knows, and how far each was tested, is in [Supported devices](docs/devices/README.md).
+- **"Add device", with *Test connection*.** For technicians: Cisco switches and Wi-Fi, TP-Link, Bambu 3D printers, IPP printers and computers with their MQTT agent. Enter its details, test that it reads, and save it; it starts working right away, with no restart.
 - **"Wall" with your own floor plan.** Upload your floor plan and place your devices on it, floor by floor, for a screen on the wall.
 - **Looking never changes anything.** Anything that does change a device (blocking someone from the Wi-Fi, turning a port off) asks for a **PIN** and goes into the **log**: who, when and what happened.
 

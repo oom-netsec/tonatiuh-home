@@ -59,6 +59,25 @@ for x in "README.md|^## Install$|^## Who it's for$|docs/installation.md#by-hand|
   ! grep -qiE 'roadmap|hoja de ruta|^- \*\*0\.[34]' "$R/$f" && sec "$f" "$status" | grep -q "\*\*$next" && ok "$f: Status and $next, no roadmap of past releases" || fail "$f: a roadmap of past releases, or no Status with $next"
   [ "$(sec "$f" "$pi" | grep -c .)" -le 4 ] && [ "$(sec "$f" "$pi" | wc -c)" -le 700 ] && sec "$f" "$pi" | grep -q '\*\*Beta:\*\*' && ok "$f: a short Pi section with its beta note" || fail "$f: the Pi section is over 4 lines or 700 characters, or has no beta note"
 done
+# the read-only connectors in «What it does» (launch review): each name is a family or brand of contract/devices.yaml read by a
+# connector that is compiled in (not discovery only, not «upcoming»), and the catalog's own rule is read-only
+python3 -I - "$R" <<'PY' && ok "the READMEs' read-only connectors are in the catalog, read by a compiled-in connector" || fail "a connector the READMEs name is not in the catalog as readable"
+import re, sys
+R = sys.argv[1]; cat = open(f"{R}/contract/devices.yaml", encoding="utf-8").read()
+names = ["OpenWrt", "MikroTik", "OPNsense", "UniFi Network", "Omada", "FRITZ!Box", "TR-064", "Nighthawk and Orbi"]
+upcoming = re.search(r"^upcoming: \[(.*)\]", cat, re.M)[1].replace(" ", "").split(",")
+entries = re.findall(r'brand: "([^"]*)"\n\s+family: "([^"]*)"\n(?:\s+models:.*\n)?\s+connector: (\S+)', cat)
+bad = []
+if "Everything is read only, with a read-only user where the device has one" not in cat: bad.append("the catalog's read-only rule")
+if not any(c == "snmp" and c not in upcoming for _, _, c in entries): bad.append("SNMP switches")
+for n in names:
+    if not any(n in b + " " + f and c not in ("discovery", *upcoming) for b, f, c in entries): bad.append(f"not in the catalog: {n}")
+for f, head in (("README.md", "- **Your router, firewall, Wi-Fi controller and switches, read-only.**"), ("README.es.md", "- **Tu router, cortafuegos, controladora Wi-Fi y switches, solo lectura.**")):
+    line = next((l for l in open(f"{R}/{f}", encoding="utf-8") if l.startswith(head)), "")
+    said = [n.replace(" and ", " y ") if f.endswith(".es.md") else n for n in names]
+    if not (line and all(n in line for n in said) and "SNMP" in line): bad.append(f"{f}: no read-only connectors bullet naming them all")
+print("\n".join(bad)); sys.exit(bool(bad))
+PY
 grep -q ">$v</text>" "$R/docs/img/badges/release.svg" && ok "the release badge says $v" || fail "the release badge does not say $v"
 ! grep -q firmantes "$R/docs/installation.md" && grep -q 'allowed_signers' "$R/docs/installation.md" && ok "docs/installation.md: allowed_signers, not firmantes" || fail "docs/installation.md: the signers file is not allowed_signers"
 echo "failures: $failures"; [ "$failures" = 0 ]

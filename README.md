@@ -8,9 +8,16 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
+  <a href="https://oom-netsec.github.io/tonatiuh-home/">Docs site</a> ·
   <a href="docs/user.md">User guide</a> ·
   <a href="docs/devices/README.md">Supported devices</a> ·
   <a href="README.es.md"><b>Español</b></a>
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><img src="docs/img/badges/release.svg" alt="Release 0.5.0"></a>
+  <a href="LICENSE"><img src="docs/img/badges/license.svg" alt="License: Apache-2.0"></a>
+  <a href="https://oom-netsec.github.io/tonatiuh-home/"><img src="docs/img/badges/docs.svg" alt="Docs: website"></a>
 </p>
 
 <p align="center">
@@ -18,6 +25,10 @@
 </p>
 
 Tonatiuh is a web page you open in the browser of your computer, tablet or phone. It runs on **your** machine (an old PC, a server or a Raspberry Pi), with no cloud and no third-party accounts. Nothing about your network leaves your home; only the speed test and the internet check go out, and you decide on the speed test at first start.
+
+## Who it's for
+
+Homelabbers, self-hosters, and whoever is the home network's "IT person": anyone who wants to see the whole home network on one screen, without an enterprise NMS or a cloud service.
 
 ## What it does
 
@@ -64,65 +75,22 @@ For a home, **1 GB of free memory and 2 GB of disk** are enough; everything toge
 
 ## Install
 
-**In one command:** download `get.sh` from the [Releases](../../releases/latest) page, read it, and run it:
-
 ```bash
-less get.sh
+curl -fsSLO https://github.com/oom-netsec/tonatiuh-home/releases/latest/download/get.sh && less get.sh && sh get.sh
 ```
 
-```bash
-sh get.sh
-```
+On Alpine, install curl first: `apk add curl` (BusyBox's `wget` cannot keep to https).
 
-It downloads the latest release's `SHA256SUMS` and checks its signature with the release public key written inside it, whose fingerprint is `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; then the package, its sum and its signature. It stops at the first thing that does not match. Then it runs the installer, or, if Tonatiuh is already installed, updates it instead. It asks before using `sudo`, and it needs `curl` (or GNU `wget`: BusyBox's, as on Alpine, cannot keep to https, so there install curl first: `apk add curl`), `ssh-keygen`, `sha256sum` and `tar`. `sh get.sh --version 0.5.0` takes that version, but never an older one than what is here: over an installation not at all (`tonatiuh update` only goes forward); over the data an uninstall left behind, or on any machine below the release get.sh came with, only with `--allow-downgrade`. On a new install any other option goes to the installer, except `--key` and `--require-signature`, which get.sh refuses: it always checks with its own key. Of those options an update takes only `--yes` and `--root`, and ignores the rest.
+`get.sh` checks the release's signed `SHA256SUMS` with the release key pinned inside it (fingerprint `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`), then the package's sum and signature, and stops at the first thing that does not match. Then it runs the installer, which shows its plan and asks before touching anything.
 
-The same without reading it first, as one line:
-
-```bash
-curl -fsSL https://github.com/<owner>/<repository>/releases/latest/download/get.sh | sh
-```
-
-**By hand** (also for a machine with no internet): download `tonatiuh-0.5.0.tar.gz` and its checksum, `tonatiuh-0.5.0.tar.gz.sha256`, from the [Releases](../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
-
-```bash
-sha256sum -c tonatiuh-0.5.0.tar.gz.sha256
-```
-
-The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.5.0.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](release/signing/tonatiuh-release.pub) in this repository and on the Releases page (`ssh-keygen -lf tonatiuh-release.pub` must show `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; the check should say `Good "tonatiuh-release" signature`):
-
-```bash
-printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
-```
-
-```bash
-ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.5.0.tar.gz.sig <tonatiuh-0.5.0.tar.gz
-```
-
-With the `.sig` next to the package, `install.sh` checks it by itself against the release key pinned inside it (the same as `release/signing/tonatiuh-release.pub`) and prints that key's fingerprint; a `.pub` lying next to the package is never trusted; `--key <path>` is only for a fork that signs its releases with its own key: install.sh then checks with that key and warns that it is not Tonatiuh's release key; it is never a way past a signature that does not check out. `--require-signature` makes it stop if the signature cannot be checked.
-
-Unpack it and run the installer as root:
-
-```bash
-tar xzf tonatiuh-0.5.0.tar.gz
-```
-
-```bash
-sudo ./0.5.0/install.sh
-```
-
-It first detects your system and shows you **the plan, step by step**; then it asks before going on ("Continue?"). If you say no, it touches nothing. To see only the plan:
-
-```bash
-sudo ./0.5.0/install.sh --plan
-```
-
-Everything it installs lives in `/opt/tonatiuh`, and it records each thing it adds so it can remove it. If ports 80 or 443 are taken, it tells you beforehand and suggests others (`--https-port 8443 --http-port 8080`). The installer speaks English, or Spanish if your `LANG` (or `LC_ALL`) starts with `es`; all its options are in the [installation guide](docs/installation.md).
+Install by hand, offline, or check every signature yourself: [Install by hand](docs/installation.md#by-hand). Every option: the [installation guide](docs/installation.md).
 
 **Already on 0.3 or 0.4?** Don't reinstall: `get.sh` updates it (or, by hand, `tonatiuh update` with the new package), and goes back to the version you had by itself if anything fails. From 0.3 it also moves your data to the English names: see [Updating from 0.3](docs/installation.md#updating-from-03).
 
 ### Raspberry Pi: the ready-made image
 
-Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi if the Pi is not on a cable and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal and **no internet**: the image carries the container engine with Tonatiuh's images already in it. The Pi only needs an address on your network, from your router (or, with no router, any DHCP server). **Beta:** the engine and Tonatiuh's images inside the image, its first start with no internet in an arm64 VM (with a router and with none) and its check (`check.sh`) on the real image are tested; the Pi's own boot chain (its firmware, its kernel, the card growing) has not been tested on a card for 0.5. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-first-run.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
+Got a Raspberry Pi 4 or 5? Write `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest) with Raspberry Pi Imager (*Use custom*, with your user and Wi-Fi) and power the Pi on: it installs itself, with no internet, and leaves the one-time code on the card in `tonatiuh-first-run.txt`. Then open `https://tonatiuh.local`.
+**Beta:** its first start is tested in an arm64 VM, but the Pi's own boot chain has not been tested on a card for 0.5. Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
 
 ### First start
 
@@ -167,16 +135,13 @@ sudo tonatiuh uninstall --delete-data
 | [Agents](docs/agents.md) | So your computers can tell Tonatiuh how they are doing. |
 | [Installation guide](docs/installation.md) | Options, backups, updates, uninstalling, troubleshooting and the Raspberry Pi image. |
 
+All of these, as a website: [the docs site](https://oom-netsec.github.io/tonatiuh-home/).
+
 ## Status
 
-**0.5, public beta.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/release-notes.json`](release/release-notes.json).
+**0.5, public beta.** Before it ships, every release is installed, used, rebooted and uninstalled in virtual machines on every combination in the table above but the Raspberry Pi row, whose image is tested as its beta note says. What's new in each one: the [release notes](release/release-notes.json) and the [Releases](../../releases) page.
 
-**Roadmap:**
-
-- **0.3:** an SD card image for Raspberry Pi, in beta: flash it, plug it in, done.
-- **0.4:** everything in English (code, API, contract, the `tonatiuh` command and these docs), with the Spanish translation kept; a catalog of supported devices behind «Add device»; read-only connectors for more routers, firewalls and Wi-Fi controllers (OpenWrt, MikroTik, OPNsense, UniFi, Omada, FRITZ!Box and other TR-064 routers, Netgear Nighthawk and Orbi, and switches over SNMP).
-- **0.5 (this one):** installing in one command with `get.sh`, which checks the signature before installing or updating; a Raspberry Pi image, still in beta, that carries the container engine and starts with no internet; the docs as a website.
-- **1.0:** the first stable release.
+**Next:** 1.0, the first stable release. The Raspberry Pi image stays in beta until its own boot chain has been tested on a real card.
 
 ## Security
 

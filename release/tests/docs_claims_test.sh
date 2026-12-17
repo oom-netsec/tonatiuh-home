@@ -24,9 +24,41 @@ for f in docs/installation.md docs/es/instalacion.md; do
   grep -qE '3600 (days|días)' "$R/$f" && grep -qE '7[.,]7 (years|años)' "$R/$f" && ok "$f: the CA root's limit (3600 days, about 7.7 years)" || fail "$f: no known limit for the edge's CA root"
 done
 # verification 0.5c: get.sh refuses BusyBox's wget, so on Alpine the reader installs curl first; said with the command, before the
-# one-line install
-for f in README.md README.es.md docs/installation.md docs/es/instalacion.md; do
+# one-line install (in the READMEs since the launch review: right after the copy-paste block, below)
+for f in docs/installation.md docs/es/instalacion.md; do
   a=$(grep -n -m1 'apk add curl' "$R/$f" | cut -d: -f1); b=$(grep -n -m1 'download/get.sh | sh' "$R/$f" | cut -d: -f1)
   [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ok "$f: «apk add curl» for Alpine, before the one-line install" || fail "$f: no «apk add curl» before the one-line install"
 done
+# the READMEs for the launch (0.5 launch review): no placeholder URL; Install leads with one copy-paste block and a few short lines,
+# the long get.sh paragraph and the manual signature check live in the installation guide; who it's for; the docs site linked;
+# plain badges only; Status and Next, not a roadmap of past releases; a short Pi section; English file names in English docs
+sec() { awk -v h="$2" 'f && /^#{1,3} / { exit } $0 ~ h { f = 1; next } f' "$R/$1"; }   # the lines under a heading, up to the next one
+v=$(cat "$R/release/version")
+for f in README.md README.es.md docs/installation.md docs/es/instalacion.md; do
+  grep -qE '<(owner|repository|dueño|repositorio)>' "$R/$f" && fail "$f: a <owner>/<repository> placeholder" || ok "$f: no placeholder URL"
+done
+lead='^curl -fsSLO https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/releases/latest/download/get\.sh && less get\.sh && sh get\.sh$'
+for x in "README.md|^## Install$|^## Who it's for$|docs/installation.md#by-hand|^### Raspberry Pi|^## Status$|Next" \
+         "README.es.md|^## Instalar$|^## Para quién es$|docs/es/instalacion.md#a-mano|^### Raspberry Pi|^## Estado$|Siguiente"; do
+  IFS='|' read -r f inst who byhand pi status next <<<"$x"
+  first=$(sec "$f" "$inst" | awk '/^```/ { if (b) exit; b = 1; next } b')
+  grep -qE "$lead" <<<"$first" && [ "$(wc -l <<<"$first")" = 1 ] && ok "$f: Install leads with the one copy-paste block" || fail "$f: Install does not lead with «curl -fsSLO …/get.sh && less get.sh && sh get.sh»"
+  sec "$f" "$inst" | awk '/^```/ { n++; next } n == 2' | head -6 | grep -q '`apk add curl`' && ok "$f: the Alpine note right after it" || fail "$f: no «apk add curl» right after the block"
+  [ "$(sec "$f" "$inst" | awk '/^```/ { n++ } n >= 2' | awk 'length > 400' | wc -l)" = 0 ] && ok "$f: no wall of text in Install" || fail "$f: a paragraph over 400 characters in Install"
+  sec "$f" "$inst" | grep -q "$byhand" && ok "$f: links to installing by hand in the guide" || fail "$f: no link to $byhand"
+  ! grep -qE 'firmantes|allowed_signers|ssh-keygen -Y' "$R/$f" && ok "$f: the manual signature check is in the guide" || fail "$f: still carries the manual signature check"
+  ! grep -qE -- '--allow-downgrade|--require-signature' "$R/$f" && ok "$f: get.sh's options are in the guide" || fail "$f: still carries get.sh's options"
+  w=$(grep -nE "$who" "$R/$f" | cut -d: -f1); i=$(grep -nE "$inst" "$R/$f" | cut -d: -f1)
+  [ -n "$w" ] && [ "$w" -lt "$i" ] && [ "$(sec "$f" "$who" | grep -c .)" -le 3 ] && ok "$f: a short «who it's for» before Install" || fail "$f: no short «who it's for» before Install"
+  site=$(grep -oE 'https://[a-z0-9-]+\.github\.io/[A-Za-z0-9._-]+/' "$R/$f" | sort -u)
+  [ "$(wc -l <<<"$site")" = 1 ] && [ -n "$site" ] && awk '/^<p align="center">/ { p = ""; c = 1 } c { p = p $0 } /^<\/p>/ && c { c = 0; if (p ~ /href="#inst/) print p }' "$R/$f" | grep -qF "$site" &&
+    sec "$f" '^## Document' | grep -qF "$site" && ok "$f: the docs site in the top links and in Documentation" || fail "$f: the docs site is not in both the top links and Documentation"
+  # badges as files here: the docs site serves no image from another site (site.mjs), where nothing proxies the visitor
+  [ "$(grep -cE '<img src="docs/img/badges/(release|license|docs)\.svg"' "$R/$f")" = 3 ] && ! grep -qE '(src="|!\[[^]]*\]\()https?:' "$R/$f" &&
+    ok "$f: three plain badges, local files, no image from another site" || fail "$f: not the three local badges, or an image from another site"
+  ! grep -qiE 'roadmap|hoja de ruta|^- \*\*0\.[34]' "$R/$f" && sec "$f" "$status" | grep -q "\*\*$next" && ok "$f: Status and $next, no roadmap of past releases" || fail "$f: a roadmap of past releases, or no Status with $next"
+  [ "$(sec "$f" "$pi" | grep -c .)" -le 4 ] && [ "$(sec "$f" "$pi" | wc -c)" -le 700 ] && sec "$f" "$pi" | grep -q '\*\*Beta:\*\*' && ok "$f: a short Pi section with its beta note" || fail "$f: the Pi section is over 4 lines or 700 characters, or has no beta note"
+done
+grep -q ">$v</text>" "$R/docs/img/badges/release.svg" && ok "the release badge says $v" || fail "the release badge does not say $v"
+! grep -q firmantes "$R/docs/installation.md" && grep -q 'allowed_signers' "$R/docs/installation.md" && ok "docs/installation.md: allowed_signers, not firmantes" || fail "docs/installation.md: the signers file is not allowed_signers"
 echo "failures: $failures"; [ "$failures" = 0 ]

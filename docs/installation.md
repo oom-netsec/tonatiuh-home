@@ -45,12 +45,12 @@ In order, and stopping at the first thing that does not match, it:
 2. downloads that release's `tonatiuh-<version>.tar.gz` and its `.sig`, and checks the package's sum against `SHA256SUMS` and its signature;
 3. unpacks it in a temporary folder and runs its `install.sh --require-signature` with that same key or, if Tonatiuh is already installed (0.3 and 0.4 included), the package's own `tonatiuh update`: it never installs over an installation. The same version is left as it is, and it never goes to an older version: over an installation not at all (`tonatiuh update` only goes forward), and over the data an uninstall left behind only with `--allow-downgrade`. On any machine, a new one too, it installs nothing older than the release it came with, unless given `--allow-downgrade`. An install that was cut halfway is carried on.
 
-It needs root only for step 3: as root it just runs; otherwise it shows the `sudo` command and asks first (`--yes` does not ask). It needs `curl` (or GNU `wget`: BusyBox's, as on Alpine, cannot keep to https, so there install curl first: `apk add curl`), `ssh-keygen`, `sha256sum` and `tar`. It sends nothing anywhere: it only downloads from the project's Releases, and deletes what it downloaded when it ends. On a new install `--root DIR` and the [options](#options) below go to the installer, except `--key` and `--require-signature`, which get.sh refuses: it always checks with its own key. Of those options an update takes only `--yes` and `--root`, and ignores the rest. `get.sh` is itself in the release's signed `SHA256SUMS` and has its own `get.sh.sig`: to check it before running it, use the two `ssh-keygen` lines under [By hand](#by-hand) with `get.sh` in place of the package.
+It needs root only for step 3: as root it just runs; otherwise it shows the `sudo` command and asks first (`--yes` does not ask). It needs `curl` (or GNU `wget`: BusyBox's, as on Alpine, cannot keep to https, so there install curl first: `apk add curl`), `ssh-keygen`, `sha256sum` and `tar`. It sends nothing anywhere: it only downloads from the project's Releases, and deletes what it downloaded when it ends. On a new install `--root DIR` and the [options](#options) below go to the installer, except `--key` and `--require-signature`, which get.sh refuses: it always checks with its own key. Of those options an update takes only `--yes` and `--root`, and ignores the rest. `sh get.sh --version 0.5.0` takes that version, but never an older one than what is here: over an installation not at all (`tonatiuh update` only goes forward); over the data an uninstall left behind, or on any machine below the release get.sh came with, only with `--allow-downgrade`. `get.sh` is itself in the release's signed `SHA256SUMS` and has its own `get.sh.sig`: to check it before running it, use the two `ssh-keygen` lines under [By hand](#by-hand) with `get.sh` in place of the package.
 
 The same without reading it first, as one line:
 
 ```bash
-curl -fsSL https://github.com/<owner>/<repository>/releases/latest/download/get.sh | sh
+curl -fsSL https://github.com/oom-netsec/tonatiuh-home/releases/latest/download/get.sh | sh
 ```
 
 ### By hand
@@ -64,11 +64,11 @@ sha256sum -c tonatiuh-0.5.0.tar.gz.sha256
 The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.5.0.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](../release/signing/tonatiuh-release.pub) in this repository and on the Releases page (`ssh-keygen -lf tonatiuh-release.pub` must show `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; the check should say `Good "tonatiuh-release" signature`):
 
 ```bash
-printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
+printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >allowed_signers
 ```
 
 ```bash
-ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.5.0.tar.gz.sig <tonatiuh-0.5.0.tar.gz
+ssh-keygen -Y verify -f allowed_signers -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.5.0.tar.gz.sig <tonatiuh-0.5.0.tar.gz
 ```
 
 With the `.sig` next to the package, `install.sh` checks it by itself against the release key pinned inside it (the same as `release/signing/tonatiuh-release.pub`) and prints that key's fingerprint; a `.pub` lying next to the package is never trusted; `--key <path>` is only for a fork that signs its releases with its own key: install.sh then checks with that key and warns that it is not Tonatiuh's release key; it is never a way past a signature that does not check out. `--require-signature` makes it stop if the signature cannot be checked.

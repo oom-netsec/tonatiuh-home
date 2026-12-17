@@ -26,7 +26,7 @@ release/tests/get_test.sh >/dev/null; echo "  ✓ get.sh: installs only what the
 release/tests/assemble_test.sh >/dev/null; echo "  ✓ the Release's assets: sealed package, image and get.sh, one SHA256SUMS over them, get.sh installs from exactly that set"
 release/tests/docs_version_test.sh >/dev/null; echo "  ✓ the guides: get.sh first, only this version's package, and the release key's fingerprint"
 release/tests/rewrite_history_test.sh >/dev/null; echo "  ✓ the history rewrite: +0000 dates at the same instant, cited hashes follow, trees and the source untouched"
-release/tests/docs_claims_test.sh >/dev/null; echo "  ✓ what the guides claim about cameras, routers and Netgear matches the app (en, es)"
+release/tests/docs_claims_test.sh >/dev/null; echo "  ✓ what the guides claim about cameras, routers and Netgear matches the app, and the READMEs for the launch (en, es)"
 python3 -I brand/social_test.py >/dev/null; echo "  ✓ the social preview: 1280×640, under 1 MB, no metadata, and it rebuilds the same (with frontend/node_modules)"
 release/tests/gitleaks_exemptions_test.sh >/dev/null; echo "  ✓ gitleaks: no exemption outlives what it was for"
 release/tests/advisories_test.sh >/dev/null; echo "  ✓ accepted advisories: only the listed IDs, only until their date"
@@ -48,11 +48,11 @@ release/sd-image/engine_check_test.sh >/dev/null; echo "  ✓ the engine in the 
 release/sd-image/added_test.sh >/dev/null; echo "  ✓ the SD check reads what the build added or changed anywhere, against the pinned base image"
 release/sd-image/check_test.sh >/dev/null; echo "  ✓ checking the image: a guardian that runs and a sealed package"
 # release notes: the version in release/version is the newest entry, in es and en, with the same items in both, and the package the
-# README and the installation guides tell people to download (a build names its package from release/version)
+# installation guides tell people to download, and the Pi image the READMEs do (get.sh picks the package; a build names both from release/version)
 python3 -I -c 'import json,sys; v=open("release/version").read().strip(); n=json.load(open("release/release-notes.json")); e=[x for x in n["versions"] if x["version"]==v]
 if not (len(e)==1 and e[0]["es"] and len(e[0]["es"])==len(e[0]["en"])): sys.exit("release-notes.json: no entry for "+v+" in es and en")
 if n["versions"][0]["version"]!=v: sys.exit("release/version is "+v+" but the newest release notes are "+n["versions"][0]["version"])
-bad=[f for f in ("README.md","README.es.md","docs/installation.md","docs/es/instalacion.md") if "tonatiuh-"+v+".tar.gz" not in open(f).read()]
+bad=[f for f in ("docs/installation.md","docs/es/instalacion.md") if "tonatiuh-"+v+".tar.gz" not in open(f).read()]+[f for f in ("README.md","README.es.md") if "tonatiuh-"+v+"-raspberrypi-arm64.img.xz" not in open(f).read()]
 if bad: sys.exit("they download another package than tonatiuh-"+v+".tar.gz: "+", ".join(bad))'; echo "  ✓ the version's release notes, and the package the guides name"
 # audit 0.5 G3: this version is newer than the 0.4 package the update cells start from (a tip still calling itself 0.4.0 seals nothing)
 v=$(cat release/version); f=$(cut -c67- release/matrix/from-0.4.0.sha256); f=${f#tonatiuh-}; f=${f%.tar.gz}

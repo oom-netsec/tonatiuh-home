@@ -34,11 +34,13 @@ done
 for f in README.md README.es.md docs/installation.md docs/es/instalacion.md; do
   grep -q '\*\*Beta:\*\*.*\(card\|tarjeta\)' "$R/$f" && ok "$f: the Pi image is Beta, its boot chain not tested on a card" || fail "$f: no «Beta» with the untested boot chain"
 done
-# verification 0.5b XT5: the READMEs' get.sh paragraph says it never goes to an older version without --allow-downgrade, and the
-# update row that the 0.4.0 CLI does not check the signature
+# verification 0.5b XT5: get.sh's paragraph says it never goes to an older version without --allow-downgrade (in the installation
+# guides since the launch review), and the READMEs' update row that the 0.4.0 CLI does not check the signature
+for f in docs/installation.md docs/es/instalacion.md; do
+  grep -q 'get.sh --version 0.5.0`.*`--allow-downgrade`' "$R/$f" && ok "$f: --version never older without --allow-downgrade" || fail "$f: silent on get.sh's floor"
+done
 for f in README.md README.es.md; do
-  grep -q 'get.sh --version 0.5.0`.*`--allow-downgrade`' "$R/$f" && grep -q '^| .*tonatiuh update <.*0\.4\.0.*`get\.sh`' "$R/$f" &&
-    ok "$f: --version never older without --allow-downgrade; the 0.4.0 CLI's update does not check" || fail "$f: silent on the floor or on the 0.4.0 CLI's update"
+  grep -q '^| .*tonatiuh update <.*0\.4\.0.*`get\.sh`' "$R/$f" && ok "$f: the 0.4.0 CLI's update does not check" || fail "$f: silent on the 0.4.0 CLI's update"
 done
 python3 -I - "$R/release/release-notes.json" "$(cat "$R/release/version")" <<'PY' && ok "the release notes: the Pi image in beta, the boot chain not tested on a card (en and es)" || fail "the release notes do not say the Pi image is beta and untested on a card"
 import json, sys

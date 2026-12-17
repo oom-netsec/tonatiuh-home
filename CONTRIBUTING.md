@@ -66,7 +66,7 @@ Every change comes with a test that fails without it. If you fix a bug, add the 
 Four things never live in the repository; each maintainer keeps them outside it:
 
 - `TONATIUH_BLOCKLIST`: the file with the personal data the guardian looks for.
-- `TONATIUH_REPO_URL`: the public repository's URL, ending in `/` (kept as `repo-url.txt` next to the blocklist). `build.sh` links it into the binaries; the core derives its guide links (`docsBase`) and its "Report a device" link from it. A release build needs it, `rehearse.sh` stops without it, and `build.sh` refuses a malformed one. Dev and CI builds go without it: those links are just absent.
+- `TONATIUH_REPO_URL`: the public repository's URL, ending in `/` (kept as `repo-url.txt` next to the blocklist). `build.sh` links it into the binaries; the core derives its guide links (`docsBase`) and its "Report a device" link from it. A release build needs it, `rehearse.sh` stops without it, and `build.sh` refuses a malformed one. Dev and CI builds go without it: those links are just absent. The guardian allows exactly that URL, and its Pages site (`https://<owner>.github.io/<repository>/`), in any file, with a path after them; the owner's handle anywhere else stays red, and without the variable the guardian says so.
 
 - `TONATIUH_FROM`: the sealed `tonatiuh-0.3.1.tar.gz` (its sum is pinned in `release/matrix/from-0.3.1.sha256`), which the matrix's update cells update from.
 - `TONATIUH_FROM_04`: the published `tonatiuh-0.4.0.tar.gz` (its sum is pinned in `release/matrix/from-0.4.0.sha256`), which the matrix's `update04` cells update from.
@@ -122,7 +122,7 @@ The git hooks in `.githooks/` (pre-commit, commit-msg, pre-merge-commit and pre-
 
 ## For maintainers
 
-- Turn the hooks on (`git config core.hooksPath .githooks`) and export `TONATIUH_BLOCKLIST` for every commit, merge and push.
+- Turn the hooks on (`git config core.hooksPath .githooks`) and export `TONATIUH_BLOCKLIST` and `TONATIUH_REPO_URL` for every commit, merge and push (the READMEs link to the repository and its docs site).
 - Commit with `TZ=UTC` (for example `export TZ=UTC` in the shell you commit from): git records your machine's UTC offset in every commit's dates, and that offset is your time zone. pre-commit and pre-push refuse any other offset on commits made on your machine.
 - Every commit made on your machine must have the maintainer identity as both author and committer: pre-commit checks it, and pre-push checks it again for anything that skipped pre-commit (`--no-verify`, cherry-pick, rebase, `am`).
 - Never merge a pull request with GitHub's *merge*, *rebase* or *squash* buttons: they run no guardian, and the CI lives on your laptop. Merge locally: `git fetch origin pull/N/head:refs/pull/N/head`, run `release/guardian/guardian.sh --blocklist "$TONATIUH_BLOCKLIST" --range main..refs/pull/N/head`, fast-forward `main` to it (`git merge --ff-only refs/pull/N/head`; if it is not on top of `main`, ask the contributor to rebase it: rebasing it yourself makes new commits that are not the pull request's), run `release/ci/all.sh`, and push. pre-push exempts an outside identity only for commits `origin` itself holds as that pull request, so the contributor's commits go through the guardian with their authorship and are not taken for yours. Never re-commit a contributor's change under your identity, nor yours under theirs.

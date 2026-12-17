@@ -276,7 +276,24 @@ if seen[:1] == [b"IHDR"]:
 
     # Blocklist: in text regardless of case, in base64, in binaries and in file names.
     if [ -s "$tmp/terms$kind" ]; then
-      { cat "$tmp/text" | LC_ALL=C.UTF-8 xargs -0 -r grep -HnaiF -f "$tmp/terms$kind"
+      # the public repository's own URL and, on github.com, its Pages site (https://<owner, lowercased>.github.io/<repository>/) are
+      # cut out of a copy of each text file that holds them, exactly, case and all, with whatever path follows; the rules below read
+      # that copy. The owner's handle anywhere else is still a finding (launch 0.5: the owner's «only the exact URL»)
+      cp "$tmp/text" "$tmp/text-cut"; rm -rf "$tmp/cut"
+      [ -z "${TONATIUH_REPO_URL:-}" ] || python3 -I -c 'import os, re, sys
+u = os.environb[b"TONATIUH_REPO_URL"]; urls = [u]
+m = re.fullmatch(rb"https://github\.com/([^/]+)/([^/]+)/", u)
+if m: urls.append(b"https://" + m[1].lower() + b".github.io/" + m[2] + b"/")
+out = []
+for f in filter(None, open(sys.argv[1], "rb").read().split(b"\0")):
+    b = open(f, "rb").read()
+    if any(x in b for x in urls):
+        for x in urls: b = b.replace(x, b"")
+        c = os.path.join(os.fsencode(sys.argv[2]), f); os.makedirs(os.path.dirname(c), exist_ok=True); open(c, "wb").write(b); f = c
+    out.append(f)
+sys.stdout.buffer.write(b"".join(x + b"\0" for x in out))' "$tmp/text" "$tmp/cut" >"$tmp/text-cut" ||
+        { cp "$tmp/text" "$tmp/text-cut"; echo "TONATIUH_REPO_URL:0:helper-error"; }
+      { cat "$tmp/text-cut" | LC_ALL=C.UTF-8 xargs -0 -r grep -HnaiF -f "$tmp/terms$kind"
         # the multi-word forms in python: grep -P refuses a pattern this large, and its error would switch the rule off unseen
         [ -n "$kind" ] || ! [ -s "$tmp/terms-re" ] || python3 -I -c '
 import re, sys
@@ -284,7 +301,7 @@ pat = re.compile(open(sys.argv[1], encoding="utf-8").read().strip(), re.I)
 for f in filter(None, open(sys.argv[2], encoding="utf-8", errors="surrogateescape").read().split("\0")):
     for i, l in enumerate(open(f, encoding="utf-8", errors="replace"), 1):
         if pat.search(l):
-            print(f"{f}:{i}:")' "$tmp/terms-re" "$tmp/text" || echo "./terms-re:0:helper-error"; } |
+            print(f"{f}:{i}:")' "$tmp/terms-re" "$tmp/text-cut" || echo "./terms-re:0:helper-error"; } | sed "s|^$tmp/cut/||" |
         awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist" }'
       [ -s "$tmp/base64$kind" ] && grep -rnIF "${excl[@]}" -f "$tmp/base64$kind" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist-base64" }'
       [ -s "$tmp/encoded$kind" ] && LC_ALL=C.UTF-8 grep -rnIiF "${excl[@]}" -f "$tmp/encoded$kind" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist-encoded" }'
@@ -298,7 +315,7 @@ for f in filter(None, open(sys.argv[2], encoding="utf-8", errors="surrogateescap
     for i in range(len(ls) - 1):
         j = ls[i].rstrip().rstrip("-") + ls[i + 1].lstrip()
         if any(t in j and t not in ls[i] and t not in ls[i + 1] for t in terms):
-            print(f"{f}:{i + 1}:blocklist-split")' "$tmp/terms$kind" "$tmp/text" || echo "blocklist-split:0:helper-error"
+            print(f"{f}:{i + 1}:blocklist-split")' "$tmp/terms$kind" "$tmp/text-cut" | sed "s|^$tmp/cut/||" || echo "blocklist-split:0:helper-error"
       # in binaries, TONATIUH_REPO_URL (the public repository's URL, which build.sh links in) is cut out first: that exact string, case
       # and all, may carry a term; nothing else may, and in text it is never allowed
       comm -z -23 "$tmp/all" "$tmp/text" | while IFS= read -r -d '' f; do
@@ -439,4 +456,7 @@ else
 fi
 
 sort -u "$findings" | grep -v '^$'
+# never a silent pass: a blocklist finding without TONATIUH_REPO_URL may be the repository's own URL, which only that allows
+! grep -q ':blocklist' "$findings" || [ -n "${TONATIUH_REPO_URL:-}" ] ||
+  echo "guardian: blocklist findings, and TONATIUH_REPO_URL is not set: if one is the public repository's own URL or its Pages site, set TONATIUH_REPO_URL=https://<host>/<owner>/<repository>/ (exactly that URL is allowed, nothing else)" >&2
 ! [ -s "$findings" ]

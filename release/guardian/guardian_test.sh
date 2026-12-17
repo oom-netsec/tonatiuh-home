@@ -85,8 +85,6 @@ out=$(TONATIUH_REPO_URL=$url "$g" --blocklist "$tmp/blocklist.txt" --tree "$d" 2
 grep -q ":blocklist$" <<<"$out" && { echo "  ✗ the repository URL with TONATIUH_REPO_URL: $out"; failures=$((failures + 1)); } || echo "  ✓ the repository URL in a binary, exactly, with TONATIUH_REPO_URL: allowed"
 d=$(tree repo-url-more); printf 'ELF\0%s\0%s\0' "$url" "$term" >"$d/core"
 red "the repository URL and the term again, with TONATIUH_REPO_URL" "core:0:blocklist" env TONATIUH_REPO_URL="$url" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
-d=$(tree repo-url-text); printf 'see %s\n' "$url" >"$d/a.txt"
-red "the repository URL in a text file, with TONATIUH_REPO_URL" "a.txt:1:blocklist" env TONATIUH_REPO_URL="$url" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 d=$(tree secret); printf 'aws_access_key_id = "%s"\n' "AKIA""Z7QWERTYUIOPLKJH" >"$d/config.ini"
 red "gitleaks" "config.ini:1:gitleaks" "$g" --tree "$d"
 d=$(tree ia); printf 'made with help\n%s: someone <x@y>\n' "Co-Authored""-By" >"$d/README.md"
@@ -572,6 +570,30 @@ red "a crash of the split-term helper is a finding" "helper-error" env PATH="$tm
 red "a crash of the blocklist forms' builder stops the guardian" "cannot build the blocklist's forms" env PATH="$tmp/pybin:$PATH" FAIL_ON=b64encode "$g" --blocklist "$tmp/blocklist.txt" --tree "$(txt pycrash-clean "clean")"
 d=$(tree pycrash-bin); printf 'ELF\0%s\0' "$term" >"$d/core"
 red "a crash of the repository URL helper is a finding" "helper-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=TONATIUH_REPO_URL TONATIUH_REPO_URL="$url" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+# launch 0.5 (the owner's «only the exact URL»): in text too, with TONATIUH_REPO_URL, the exact repository URL and, on github.com,
+# its Pages URL (https://<owner, lowercased>.github.io/<repository>/) are cut out, also with a path after them; the handle anywhere
+# else stays red
+gurl="https://github.com/${term}/tonatiuh/"; pages="https://${term,,}.github.io/tonatiuh/"
+for c in "see $url" "see ${url}releases/latest" "curl -fsSLO ${gurl}releases/latest/download/get.sh && sh get.sh" "<a href=\"$gurl\">" \
+  "docs: $pages" "docs: ${pages}v0.5.0/user.html" "both ${gurl}issues and ${pages}v0.5.0/"; do
+  u=$gurl; [[ $c == *"$url"* ]] && u=$url
+  green "the repository's own URL in text, with TONATIUH_REPO_URL: ${c:0:40}…" env TONATIUH_REPO_URL="$u" "$g" --blocklist "$tmp/blocklist.txt" --tree "$(txt "url-ok-$RANDOM" "$c")"
+done
+for c in "${term}" "mail ${term,,}@example.com" "https://github.com/${term}/other/" "https://github.com/${term}/tonatiuh-x/" \
+  "https://github.com/${term}/tonatiuh" "https://github.com/${term,,}/tonatiuh/" "http://github.com/${term}/tonatiuh/" \
+  "https://gitlab.com/${term}/tonatiuh/" "https://${term,,}.github.io/other/" "https://${term}.github.io/tonatiuh/" \
+  "https://${term,,}.gitlab.io/tonatiuh/" "${gurl} by ${term}" "${pages}${term}/"; do
+  red "the handle beyond the exact URL stays red: ${c:0:40}…" "a.txt:1:blocklist" env TONATIUH_REPO_URL="$gurl" "$g" --blocklist "$tmp/blocklist.txt" --tree "$(txt "url-red-$RANDOM" "$c")"
+done
+d=$(txt url-split "$(printf '%s\n%s' "https://github.com/${term:0:4}" "${term:4}/tonatiuh/")")
+red "the handle split across two lines, with TONATIUH_REPO_URL" "a.txt:1:blocklist-split" env TONATIUH_REPO_URL="$gurl" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+# without TONATIUH_REPO_URL the URL is red, and the guardian says how to allow it: never a silent pass
+d=$(txt url-missing "see ${gurl}releases")
+red "the repository URL in text, without TONATIUH_REPO_URL" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+red "without TONATIUH_REPO_URL, the guardian names it" "TONATIUH_REPO_URL" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+red "TONATIUH_REPO_URL that names only an owner on github.com is an error" "TONATIUH_REPO_URL" env TONATIUH_REPO_URL="https://github.com/${term}/" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+d=$(txt url-crash "see $gurl")
+red "a crash of the text URL helper is a finding" "helper-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=TONATIUH_REPO_URL TONATIUH_REPO_URL="$gurl" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 # VR7: an identity.py crash is a finding (the guard 8fc772b added had no test)
 r8="$tmp/repo-gitleaks-parent"; git init -q -b main "$r8"; git -C "$r8" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m Start
 base8=$(git -C "$r8" rev-parse HEAD); git -C "$r8" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --allow-empty -m "Outside contribution"

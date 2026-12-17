@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>MikroTik · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="mikrotik">MikroTik</h1>
+<p><em>Español: <a href="../es/devices/mikrotik.html">es/devices/mikrotik.md</a></em></p>
+<h2 id="routeros">RouterOS</h2>
+<p>RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the <strong>mikrotik</strong> connector over RouterOS&#39;s REST API (https).</p>
+<p><strong>Verified:</strong> on the vendor&#39;s software: RouterOS 7.25.3 (CHR, in a VM), Tonatiuh 0.4. The connector read it live in the lab with the read-only group below, over plain http on the <code>www</code> service. https on <code>www-ssl</code> (step 2) is the recommended setup, but it is not what the lab ran. Not yet on real hardware, and Wi-Fi is not verified (the VM has no radios).</p>
+<h3 id="create-the-read-only-user">Create the read-only user</h3>
+<ol>
+<li><p>Create a group with only read, api and rest-api, and a user in it. In a terminal on the router (WinBox, WebFig or SSH), with Tonatiuh at 192.0.2.10 as an example:</p>
+<pre tabindex="0"><code class="language-text">/user group add name=tonatiuh-read policy=read,api,rest-api
+/user add name=tonatiuh-ro group=tonatiuh-read address=192.0.2.10/32 password=&quot;&lt;a long random password&gt;&quot;
+</code></pre>
+<p>The <code>read</code> policy lets the user see the configuration and state but not change them. <code>address</code> lets the user sign in only from Tonatiuh&#39;s address (per MikroTik docs for RouterOS 7.26).</p>
+</li>
+<li><p>Turn on the www-ssl service (https) and pin its fingerprint: over www (http) the password travels unencrypted. www-ssl needs a certificate; if the router has none, one signed by a certificate authority you create on the router itself is enough, as below (per MikroTik docs for RouterOS 7.26):</p>
+<pre tabindex="0"><code class="language-text">/certificate add name=tonatiuh-ca common-name=tonatiuh-ca key-usage=key-cert-sign,crl-sign
+/certificate sign tonatiuh-ca
+/certificate add name=router-https common-name=router.example
+/certificate sign router-https ca=tonatiuh-ca
+/ip service set www-ssl certificate=router-https disabled=no
+</code></pre>
+</li>
+<li><p>In «Add device», fill in the router&#39;s address (for example <code>https://192.0.2.1</code>), the read-only user <code>tonatiuh-ro</code> and its password, then press «Test connection». «Test connection» shows the certificate fingerprint it saw so you can pin it; without a pinned fingerprint nothing is read over https.</p>
+</li>
+</ol>
+<h3 id="what-you-see">What you see</h3>
+<ul>
+<li>DHCP leases and interfaces</li>
+<li>Wi-Fi and CAPsMAN clients</li>
+<li>Its name, model, version and uptime</li>
+</ul>
+<h3 id="what-you-dont-see">What you don&#39;t see</h3>
+<ul>
+<li>RouterOS 6: it has no REST API</li>
+<li>CPU and memory: not read</li>
+<li>Wi-Fi clients and radios: not verified on the vendor&#39;s software yet (the lab VMs have no radios)</li>
+</ul>
+<h3 id="what-the-lab-found">What the lab found</h3>
+<p>On RouterOS 7.25.3 CHR (MikroTik&#39;s official image) in a VM, a user in a read-only group read <code>system/resource</code>, the interfaces and the DHCP lease of a simulated client over REST, on plain http (the <code>www</code> service, not <code>www-ssl</code>). A write (adding an address) was refused with &quot;not enough permissions&quot;, and a wrong password was refused. The group needs all three policies, <code>read,api,rest-api</code>: without <code>api</code>, RouterOS 7.25.3 answers 500 to every REST request. CHR has no Wi-Fi radios in a VM, so Wi-Fi and CAPsMAN clients could not be shown.</p>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your model works (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the brand, model and RouterOS version, and what Tonatiuh showed. Never paste IP addresses, MAC addresses, serial numbers or passwords.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/mikrotik.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Instalar Tonatiuh · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../es/index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="index.html">Inicio</a></li><li><a href="instalacion.html" aria-current="page">Instalar</a></li><li><a href="usuario.html">Guía</a></li><li><a href="tutorials/index.html">Tutoriales</a></li><li><a href="devices/index.html">Aparatos</a></li><li><a href="conectores.html">Conectores</a></li><li><a href="agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="instalar-tonatiuh">Instalar Tonatiuh</h1>
+<p><em>English: <a href="../installation.html">../installation.md</a>.</em></p>
+<p>Tonatiuh se instala con un comando en cualquier Linux de la lista de abajo, en una PC, un servidor o una Raspberry Pi. Corre en contenedores (Docker o Podman) y todo lo suyo vive en una sola carpeta, <code>/opt/tonatiuh</code>. Antes de tocar el equipo dice qué va a hacer y pide que confirmes, y todo lo que pone se puede deshacer.</p>
+<p>El instalador y la orden <code>tonatiuh</code> hablan inglés; hablan español si tu <code>LANG</code> (o <code>LC_ALL</code>) empieza con <code>es</code>. Las órdenes y opciones (<code>install.sh</code>, <code>tonatiuh status</code>, <code>--yes</code>…) son las mismas en los dos idiomas. Desde la 0.4 están en inglés; los nombres en español de la 0.3 (<code>instalar.sh</code>, <code>tonatiuh estado</code>, <code>--si</code>…) siguen funcionando hasta la 1.0.</p>
+<h2 id="dónde-funciona">Dónde funciona</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Distribución</th>
+<th>amd64</th>
+<th>arm64</th>
+<th>Motor</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Debian 12 y 13</td>
+<td>sí</td>
+<td>sí</td>
+<td>Docker</td>
+</tr>
+<tr>
+<td>Ubuntu 24.04 y 26.04 LTS</td>
+<td>sí</td>
+<td>sí</td>
+<td>Docker</td>
+</tr>
+<tr>
+<td>Fedora 44 y 45</td>
+<td>sí</td>
+<td>sí</td>
+<td>Podman</td>
+</tr>
+<tr>
+<td>AlmaLinux 9 y 10, Rocky Linux 10</td>
+<td>sí</td>
+<td>sí</td>
+<td>Podman</td>
+</tr>
+<tr>
+<td>Arch Linux</td>
+<td>sí</td>
+<td>—</td>
+<td>Docker</td>
+</tr>
+<tr>
+<td>openSUSE Tumbleweed</td>
+<td>sí</td>
+<td>sí</td>
+<td>Podman</td>
+</tr>
+<tr>
+<td>Alpine (estable vigente, con OpenRC)</td>
+<td>sí</td>
+<td>sí</td>
+<td>Docker</td>
+</tr>
+<tr>
+<td>Raspberry Pi OS 64 bits (Bookworm y Trixie), Pi 4 y Pi 5</td>
+<td>—</td>
+<td>sí</td>
+<td>Docker</td>
+</tr>
+</tbody></table>
+<p>Hace falta Docker 24 o más nuevo, o Podman 4.9 o más nuevo, con compose v2. Si no hay motor, el instalador ofrece instalarlo con el gestor de paquetes de tu distribución. En Debian 12 (y Raspberry Pi OS Bookworm), AlmaLinux y Rocky lo que trae la distribución no alcanza, así que ofrece agregar el repositorio oficial de Docker (download.docker.com). En los dos casos lo dice en el plan y lo anota para poder quitarlo.</p>
+<p>En Arch, instalar el motor actualiza el sistema entero (<code>pacman -Syu</code>: Arch no admite otra cosa). Si eso trae un kernel nuevo, el motor no puede arrancar hasta reiniciar: el instalador se detiene ahí, te dice la orden exacta y la repites después de reiniciar; sigue desde donde se quedó. Si prefieres no seguir, <code>sudo sh tonatiuh uninstall</code> desde el paquete deshace lo hecho.</p>
+<p>Para una casa, 1 GB de memoria libre y 2 GB de disco bastan. Los contenedores juntos usan como máximo 750 MB.</p>
+<h2 id="instalar">Instalar</h2>
+<h3 id="con-un-comando-getsh">Con un comando: get.sh</h3>
+<p>Baja <code>get.sh</code> de la página de <a href="https://github.com/oom-netsec/tonatiuh-home/releases/latest">Releases</a>, léelo y córrelo:</p>
+<pre tabindex="0"><code class="language-bash">less get.sh
+</code></pre>
+<pre tabindex="0"><code class="language-bash">sh get.sh
+</code></pre>
+<p>En orden, y deteniéndose en lo primero que no cuadre:</p>
+<ol>
+<li>baja <code>SHA256SUMS</code> y <code>SHA256SUMS.sig</code> de una sola versión (la última, o la que diga <code>--version X.Y.Z</code>) y comprueba esa firma con la llave pública de las versiones que lleva escrita dentro (la misma que <code>release/signing/tonatiuh-release.pub</code>), cuya huella es <code>SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw</code>;</li>
+<li>baja el <code>tonatiuh-&lt;versión&gt;.tar.gz</code> de esa versión y su <code>.sig</code>, y comprueba la suma del paquete contra <code>SHA256SUMS</code> y su firma;</li>
+<li>lo descomprime en una carpeta temporal y corre su <code>install.sh --require-signature</code> con esa misma llave o, si Tonatiuh ya está instalado (la 0.3 y la 0.4 incluidas), el <code>tonatiuh update</code> del propio paquete: nunca instala encima de una instalación. La misma versión se deja como está, y nunca baja a una versión anterior: sobre una instalación de ningún modo (<code>tonatiuh update</code> solo va hacia adelante), y sobre los datos que dejó una desinstalación solo con <code>--allow-downgrade</code>. En cualquier máquina, también en una nueva, no instala nada anterior a la versión con la que vino, salvo con <code>--allow-downgrade</code>. Una instalación que se cortó a la mitad se continúa.</li>
+</ol>
+<p>Solo necesita root para el paso 3: como root simplemente corre; si no, muestra la orden con <code>sudo</code> y pregunta antes (con <code>--yes</code> no pregunta). Necesita <code>curl</code> (o el <code>wget</code> de GNU: el de BusyBox, como en Alpine, no puede quedarse en https, así que ahí instala antes curl: <code>apk add curl</code>), <code>ssh-keygen</code>, <code>sha256sum</code> y <code>tar</code>. No manda nada a ningún lado: solo baja de las Releases del proyecto, y borra lo que bajó al terminar. En una instalación nueva <code>--root DIR</code> y las <a href="#opciones">opciones</a> de abajo pasan al instalador, salvo <code>--key</code> y <code>--require-signature</code>, que get.sh rechaza: siempre comprueba con su propia llave. De esas opciones una actualización solo toma <code>--yes</code> y <code>--root</code>, e ignora las demás. <code>get.sh</code> también está en el <code>SHA256SUMS</code> firmado de la versión y tiene su propio <code>get.sh.sig</code>: para comprobarlo antes de correrlo, usa las dos líneas de <code>ssh-keygen</code> de <a href="#a-mano">A mano</a> con <code>get.sh</code> en lugar del paquete.</p>
+<p>Lo mismo sin leerlo antes, en una línea:</p>
+<pre tabindex="0"><code class="language-bash">curl -fsSL https://github.com/&lt;owner&gt;/&lt;repository&gt;/releases/latest/download/get.sh | sh
+</code></pre>
+<h3 id="a-mano">A mano</h3>
+<p>Para un equipo sin internet, o para comprobar cada paso tú. Descarga el paquete <code>tonatiuh-&lt;versión&gt;.tar.gz</code> y su suma, <code>tonatiuh-&lt;versión&gt;.tar.gz.sha256</code>, de la página de <a href="https://github.com/oom-netsec/tonatiuh-home/releases/latest">Releases</a>. Comprueba que el paquete llegó completo y sin cambios (debe decir <code>OK</code>):</p>
+<pre tabindex="0"><code class="language-bash">sha256sum -c tonatiuh-0.5.0.tar.gz.sha256
+</code></pre>
+<p>La suma prueba que el paquete está completo; la <strong>firma</strong> prueba que es nuestro. Descarga también <code>tonatiuh-0.5.0.tar.gz.sig</code> y compruébala con la llave pública de las versiones, <a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/release/signing/tonatiuh-release.pub"><code>release/signing/tonatiuh-release.pub</code></a> en este repositorio y en la página de Releases (<code>ssh-keygen -lf tonatiuh-release.pub</code> debe mostrar <code>SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw</code>; la comprobación debe decir <code>Good &quot;tonatiuh-release&quot; signature</code>):</p>
+<pre tabindex="0"><code class="language-bash">printf &#39;tonatiuh-release namespaces=&quot;tonatiuh-release&quot; %s\n&#39; &quot;$(cut -d&#39; &#39; -f1,2 tonatiuh-release.pub)&quot; &gt;firmantes
+</code></pre>
+<pre tabindex="0"><code class="language-bash">ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.5.0.tar.gz.sig &lt;tonatiuh-0.5.0.tar.gz
+</code></pre>
+<p>Con el <code>.sig</code> junto al paquete, <code>install.sh</code> la comprueba solo contra la llave de las versiones que lleva fijada dentro (la misma que <code>release/signing/tonatiuh-release.pub</code>) y muestra la huella de esa llave; nunca confía en un <code>.pub</code> que esté junto al paquete; <code>--key &lt;ruta&gt;</code> es solo para un fork que firma sus versiones con su propia llave: install.sh comprueba con esa llave y avisa que no es la llave de las versiones de Tonatiuh; nunca es una forma de pasar una firma que no cuadra. Con <code>--require-signature</code> se detiene si no se puede comprobar la firma.</p>
+<p>Descomprímelo y corre el instalador como root:</p>
+<pre tabindex="0"><code class="language-bash">tar xzf tonatiuh-0.5.0.tar.gz
+</code></pre>
+<pre tabindex="0"><code class="language-bash">sudo ./0.5.0/install.sh
+</code></pre>
+<p>Primero detecta tu distribución, la arquitectura, el motor, el sistema de arranque (systemd, OpenRC u otro), el cortafuegos y si hay avahi. Después muestra el plan, paso por paso, y pregunta «¿Sigo?». Si contestas que no, no toca nada.</p>
+<p>Para ver solo el plan, sin tocar nada:</p>
+<pre tabindex="0"><code class="language-bash">sudo ./0.5.0/install.sh --plan
+</code></pre>
+<p>Al terminar te da dos cosas:</p>
+<ul>
+<li>la dirección: <code>https://&lt;IP de este equipo&gt;</code> o <code>https://tonatiuh.local</code>;</li>
+<li>el <strong>código de un uso</strong> para el primer arranque. También lo repite <code>sudo tonatiuh status</code>.</li>
+</ul>
+<h3 id="opciones">Opciones</h3>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Opción</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>--plan</code></td>
+<td>Solo muestra el plan.</td>
+</tr>
+<tr>
+<td><code>--require-signature</code></td>
+<td>Se detiene si no se puede comprobar la firma de la versión (<code>tonatiuh-&lt;versión&gt;.tar.gz.sig</code> junto al paquete, comprobada con la llave fijada o con <code>--key</code>).</td>
+</tr>
+<tr>
+<td><code>--key &lt;ruta&gt;</code></td>
+<td>Solo para un fork con su propia llave: comprueba con esa llave pública y avisa que no es la de Tonatiuh. Nunca para saltarse un error de firma.</td>
+</tr>
+<tr>
+<td><code>--allow-downgrade</code></td>
+<td>Sobre los datos que dejó una desinstalación, instala aunque la versión sea anterior a la de esos datos. Sin ella se detiene: los datos de una versión más nueva quizá no los lea una anterior.</td>
+</tr>
+<tr>
+<td><code>--yes</code></td>
+<td>Contesta que sí a todo, salvo al cortafuegos, que nunca se impone, y a instalar un motor, que necesita <code>--install-engine</code>.</td>
+</tr>
+<tr>
+<td><code>--install-engine</code></td>
+<td>Si no hay motor, lo instala sin preguntar.</td>
+</tr>
+<tr>
+<td><code>--firewall yes|no</code></td>
+<td>Abre (o no) los puertos de Tonatiuh en el cortafuegos que detecte.</td>
+</tr>
+<tr>
+<td><code>--limit yes|no</code></td>
+<td>En un equipo con IP pública, deja (o no) que solo las redes privadas lleguen a 5514/udp, 8555 y 8883.</td>
+</tr>
+<tr>
+<td><code>--avahi yes|no</code></td>
+<td>Anuncia (o no) <code>tonatiuh.local</code> con avahi, si lo hay.</td>
+</tr>
+<tr>
+<td><code>--https-port N</code>, <code>--http-port N</code></td>
+<td>Usa otros puertos si el 443 o el 80 ya están ocupados.</td>
+</tr>
+<tr>
+<td><code>--mqtt-port N</code>, <code>--agents-mqtt-port N</code>, <code>--syslog-port N</code>, <code>--webrtc-port N</code></td>
+<td>Lo mismo para 1883, 8883, 5514/udp y 8555 (tcp y udp).</td>
+</tr>
+<tr>
+<td><code>--root DIR</code></td>
+<td>Instala en otra carpeta en vez de <code>/opt/tonatiuh</code>: una ruta absoluta propia (letras sin acento, números y <code>/ . _ -</code>), de root y que solo root pueda escribir; nunca <code>/</code> ni una carpeta del sistema.</td>
+</tr>
+</tbody></table>
+<h3 id="si-un-puerto-está-ocupado">Si un puerto está ocupado</h3>
+<p>Antes de tocar nada, el instalador revisa todos los puertos que usa Tonatiuh: 443 y 80, 1883 y 8883 (MQTT), 5514/udp (syslog) y 8555 (video). Si alguno está ocupado (es común tener otro Mosquitto en 1883), lo dice, propone uno libre y no instala. Por ejemplo:</p>
+<pre tabindex="0"><code class="language-bash">sudo ./0.5.0/install.sh --https-port 8443 --http-port 8080
+</code></pre>
+<p>La dirección queda como <code>https://&lt;IP&gt;:8443</code>.</p>
+<h3 id="cortafuegos">Cortafuegos</h3>
+<p>Si el equipo tiene un cortafuegos activo (firewalld, ufw, una cadena de nftables que descarta la entrada, o iptables, en ese orden), el instalador <strong>ofrece</strong> abrir los puertos de Tonatiuh y te muestra cuáles: 443 y 80, y 5353/udp cuando Tonatiuh anuncia <code>tonatiuh.local</code> por su cuenta. Solo lo hace si dices que sí, y anota cada regla para quitarla al desinstalar. Un puerto que ya estaba abierto se queda abierto. Aunque no abras nada, el panel web solo atiende a direcciones de redes privadas (tu LAN y tu VPN).</p>
+<p>El MQTT en claro (1883) solo se publica en el propio equipo. <strong>En un equipo con IP pública</strong> (un servidor en internet, no una LAN de casa), syslog (5514/udp), el video (8555) y el MQTT de los agentes (8883) quedarían abiertos a internet: Docker y Podman los publican por fuera de ufw y firewalld. El instalador nota la IP pública y ofrece <code>--limit yes</code>, que deja llegar a esos puertos solo a las redes privadas, por IPv4 e IPv6, con Docker o con Podman (reglas en la tabla <code>raw</code> de iptables e ip6tables, antes que las del motor, que se vuelven a poner en cada arranque).</p>
+<h3 id="tonatiuhlocal">tonatiuh.local</h3>
+<p>Si tu equipo tiene avahi, el instalador registra ahí el nombre <code>tonatiuh.local</code>. Si no lo tiene, lo anuncia el propio Tonatiuh.</p>
+<h2 id="raspberry-pi-grabar-la-imagen">Raspberry Pi: grabar la imagen</h2>
+<p>En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada en Raspberry Pi OS Lite de 64 bits (Trixie), que ya trae Tonatiuh y el motor de contenedores, con las imágenes de Tonatiuh cargadas. En el primer arranque se instala sola, <strong>sin internet</strong>. La Pi solo necesita una dirección en tu red (por el Wi-Fi o el cable que configures en Raspberry Pi Imager), de tu router o de cualquier servidor DHCP. Sin router (una red con DHCP pero sin puerta de enlace), usa la dirección propia de la Pi en esa red, y la nota de la tarjeta la da y lo dice. Una red sin ningún DHCP no alcanza: la instalación se detiene y la nota dice por qué.</p>
+<blockquote>
+<p><strong>Beta:</strong> la cadena de arranque propia de la Raspberry Pi (su firmware, su kernel, el crecer la tarjeta) no se ha probado en una tarjeta para la 0.5. Lo que sí se prueba: el motor y las imágenes de Tonatiuh dentro de ella, <code>check.sh</code> sobre la imagen real, y esto: la imagen de cada versión arranca en una VM arm64 sin salida a internet, una vez en una red con router y otra en una sin router, y termina su primer arranque al primer intento: la nota trae el código de un uso, la página de inicio responde y no se bajó nada. Esa VM corre el sistema propio de la imagen con un kernel arm64 de Debian: la cadena de arranque propia de la Pi (su firmware, su kernel, el crecer la tarjeta) no entra en esa prueba. Si algo falla, el <a href="#instalar">método normal</a> funciona igual en la Pi.</p>
+</blockquote>
+<p><strong>El reloj:</strong> sin internet la Pi no tiene servidor de hora, así que su reloj puede ir atrasado (empieza en la hora en que se armó la imagen o en la de su último apagado). Los certificados de Tonatiuh están hechos para eso: un navegador con la hora correcta los sigue aceptando con el reloj de la Pi hasta 132 días atrasado. Cuando el reloj no se puso, la nota de la tarjeta lo dice: si alguna vez el navegador dice que el certificado venció, conecta la Pi a internet una vez y se pone la hora.</p>
+<ol>
+<li><p><strong>Baja la imagen y su suma</strong> de la página de Releases: <code>tonatiuh-0.5.0-raspberrypi-arm64.img.xz</code> y <code>tonatiuh-0.5.0-raspberrypi-arm64.img.xz.sha256</code>. Comprueba que llegó completa (debe decir <code>OK</code>):</p>
+<pre tabindex="0"><code class="language-bash">sha256sum -c tonatiuh-0.5.0-raspberrypi-arm64.img.xz.sha256
+</code></pre>
+<p>En Windows: <code>certutil -hashfile tonatiuh-0.5.0-raspberrypi-arm64.img.xz SHA256</code>, y compara el resultado con el del archivo <code>.sha256</code>.</p>
+</li>
+<li><p><strong>Grábala con Raspberry Pi Imager</strong> (de raspberrypi.com/software):</p>
+<ul>
+<li><em>Dispositivo</em>: tu Raspberry Pi 4 o 5.</li>
+<li><em>Sistema operativo</em>: baja hasta <strong>Usar personalizada</strong> (<em>Use custom</em>) y elige el <code>.img.xz</code>. No hace falta descomprimirlo.</li>
+<li><em>Almacenamiento</em>: tu tarjeta. Todo lo que tenga se borra.</li>
+<li>Cuando pregunte si quieres <strong>personalizar el sistema</strong>, di que sí y pon:<ul>
+<li>un <strong>usuario y contraseña</strong> (la imagen no trae ninguno);</li>
+<li>tu <strong>Wi-Fi</strong> (nombre, contraseña y país), si la Pi no va por cable: el primer arranque necesita una red, no internet;</li>
+<li><strong>SSH</strong> encendido, si quieres entrar por terminal (opcional).</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><p><strong>Pon la tarjeta en la Pi y préndela.</strong> El primer arranque tarda unos minutos: agranda la tarjeta, instala Tonatiuh con el motor y las imágenes que ya trae la tarjeta, y lo arranca.</p>
+</li>
+<li><p><strong>Abre <code>https://tonatiuh.local</code></strong> desde cualquier computadora o teléfono de tu red. Si no abre, usa la IP de la Pi (la ves en tu módem).</p>
+</li>
+<li><p><strong>El código de un uso y la huella</strong> quedan en la tarjeta, en el archivo <code>tonatiuh-first-run.txt</code> de la partición de arranque (la que tu computadora ve como <code>bootfs</code>). Para leerlo:</p>
+<ul>
+<li>con SSH: <code>cat /boot/firmware/tonatiuh-first-run.txt</code>; cuando la instalación termina, también <code>sudo tonatiuh status</code> (antes esa orden todavía no existe: el avance está en <code>systemctl status tonatiuh-first-run</code>);</li>
+<li>sin terminal: apaga la Pi (desconéctala cuando el LED verde deje de parpadear), pon la tarjeta en tu computadora y abre ese archivo.</li>
+</ul>
+<p>Con el código, el asistente sigue igual que en la sección siguiente. Cuando lo terminas, la nota dice «ya se usó» y ya no trae el código. Si la instalación falló, ese mismo archivo dice por qué; la Pi lo vuelve a intentar sola cada 30 segundos.</p>
+</li>
+</ol>
+<h2 id="primer-arranque">Primer arranque</h2>
+<p>Abre la dirección en el navegador. La primera vez avisa que el certificado no es de confianza: Tonatiuh crea su propia autoridad (CA) local en cada instalación. Puedes seguir o <a href="#instalar-la-ca">instalar la CA</a>, que se descarga de <code>http://&lt;IP&gt;/ca.crt</code>. Su huella aparece al final del asistente para que compruebes que es la tuya.</p>
+<p>El asistente pide:</p>
+<ol>
+<li>el código de un uso (vence a las 24 horas; tras 5 intentos fallidos se bloquea 15 minutos);</li>
+<li>el idioma (español o inglés);</li>
+<li>la cuenta de administrador (la contraseña, de 12 caracteres o más);</li>
+<li>el PIN de 6 a 8 dígitos, que se pide para cualquier escritura (bloquear un equipo, mover un puerto);</li>
+<li>si medir la velocidad de internet: sale a speed.cloudflare.com y viene encendida;</li>
+<li>el nombre de tu proveedor de internet y de tu casa (opcionales).</li>
+</ol>
+<p>Al terminar, el asistente deja de existir. Lo primero que ves es «En tu red»: lo que Tonatiuh encontró en tu red (IP, MAC, fabricante, cuándo lo vio por última vez). Desde ahí apruebas los equipos uno por uno o con «Aprobar todos». Para agregar tu router, tus switches, tus puntos de acceso y lo demás con «Agregar aparato», mira <a href="devices/index.html">Aparatos que Tonatiuh lee</a> (cada marca y familia, hasta dónde se probó cada una y una guía para cada una) y los <a href="tutorials/index.html">tutoriales</a>.</p>
+<h3 id="instalar-la-ca">Instalar la CA</h3>
+<p>Es opcional: solo quita el aviso del navegador, y Tonatiuh funciona igual sin ella. Instálala solo en tus propios aparatos.</p>
+<ol>
+<li><strong>Descárgala</strong> de <code>http://&lt;IP&gt;/ca.crt</code> o <code>http://tonatiuh.local/ca.crt</code> (si instalaste con <code>--http-port</code>, agrega <code>:&lt;ese puerto&gt;</code>). Se guarda como <code>tonatiuh-ca.crt</code>. Esa página no va cifrada, así que revisa el archivo antes de confiar en él.</li>
+<li><strong>Revisa su huella.</strong> Debe ser la huella SHA-256 que mostró el asistente al final (los mismos dígitos; no importan los dos puntos ni las mayúsculas). Si es distinta, detente y no la instales.<ul>
+<li>Linux y macOS: <code>openssl x509 -in tonatiuh-ca.crt -noout -fingerprint -sha256</code></li>
+<li>Windows: <code>certutil -dump tonatiuh-ca.crt</code>, el renglón <code>Cert Hash(sha256)</code>.</li>
+</ul>
+</li>
+<li><strong>Instálala</strong> en cada aparato. Los nombres de los menús cambian un poco entre versiones (aquí van en inglés):<ul>
+<li><strong>Windows:</strong> doble clic en <code>tonatiuh-ca.crt</code> → <em>Install Certificate</em> → <em>Current User</em> → <em>Place all certificates in the following store</em> → <em>Browse</em> → <em>Trusted Root Certification Authorities</em> → <em>Finish</em>, y di que sí al aviso. Edge y Chrome la usan.</li>
+<li><strong>macOS:</strong> doble clic en <code>tonatiuh-ca.crt</code>; entra al llavero <em>login</em> de Acceso a Llaveros (Keychain Access). Abre ahí el certificado (su nombre empieza con «Tonatiuh»), despliega <em>Trust</em> y pon <em>When using this certificate</em> en <em>Always Trust</em>; ciérralo y escribe tu contraseña. Safari y Chrome la usan.</li>
+<li><strong>Linux:</strong> en Debian, Ubuntu y Raspberry Pi OS, <code>sudo cp tonatiuh-ca.crt /usr/local/share/ca-certificates/</code> y luego <code>sudo update-ca-certificates</code>; en Fedora, AlmaLinux y Rocky, <code>sudo cp tonatiuh-ca.crt /etc/pki/ca-trust/source/anchors/</code> y luego <code>sudo update-ca-trust</code>.</li>
+<li><strong>Firefox</strong> (en cualquier sistema) puede llevar su propia lista: si sigue avisando, <em>Settings</em> → <em>Privacy &amp; Security</em> → <em>Certificates</em> → <em>View Certificates</em> → <em>Authorities</em> → <em>Import</em>, elige <code>tonatiuh-ca.crt</code> y marca <em>Trust this CA to identify websites</em>.</li>
+<li><strong>Android:</strong> <em>Settings</em> → <em>Security</em> → <em>Encryption &amp; credentials</em> → <em>Install a certificate</em> → <em>CA certificate</em>, y elige el archivo descargado (en algunos teléfonos está dentro de <em>More security settings</em>).</li>
+<li><strong>iPhone y iPad:</strong> abre <code>http://&lt;IP&gt;/instalar</code> en <strong>Safari</strong>; esa página te lleva paso por paso. En resumen: descarga el certificado y permítelo; Ajustes → <em>Perfil descargado</em> → Instalar (antes revisa la huella SHA-256 en «Más detalles»); luego Ajustes → General → Información → <em>Ajustes de confianza de los certificados</em> y activa «Tonatiuh».</li>
+</ul>
+</li>
+</ol>
+<p>Después de reinstalar, Tonatiuh tiene una CA nueva: quita la vieja e instala la nueva de la misma manera.</p>
+<h2 id="la-orden-tonatiuh">La orden <code>tonatiuh</code></h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Orden</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>sudo tonatiuh status</code></td>
+<td>Versión, estado de cada servicio y, si sigue pendiente, el código de un uso.</td>
+</tr>
+<tr>
+<td><code>sudo tonatiuh logs [servicio]</code></td>
+<td>Los últimos renglones del registro.</td>
+</tr>
+<tr>
+<td><code>sudo tonatiuh recover</code></td>
+<td>Levanta todo otra vez y espera a que esté sano. Si editaste <code>IP_LAN</code>, <code>TZ</code> o <code>LAN_NETWORK</code> en <code>/opt/tonatiuh/tonatiuh.env</code>, antes los lleva a la configuración.</td>
+</tr>
+<tr>
+<td><code>sudo tonatiuh backup</code></td>
+<td>Copia todo lo necesario para restaurar (datos, credenciales, PIN, certificados, ajustes y configuración) en <code>/opt/tonatiuh/backups</code>, solo legible por root. Pausa todos los servicios unos segundos (y los vuelve a levantar aunque aprietes Ctrl-C). Con destinatarios age (abajo), sale cifrado.</td>
+</tr>
+<tr>
+<td><code>sudo tonatiuh archive</code></td>
+<td>Pide al núcleo su copia cifrada ahora, sin esperar al día 1 o al 15: en un minuto o dos queda en <code>/opt/tonatiuh/archives/&lt;AAAAMMDD-HHMMSS&gt;.tar.gz.age</code>. Necesita destinatarios age en <code>config/core.json</code> (<code>archives.recipients</code>); sin ellos no hay copias, nunca en claro.</td>
+</tr>
+<tr>
+<td><code>sudo tonatiuh update &lt;carpeta del paquete nuevo&gt;</code></td>
+<td>Carga las imágenes nuevas, cambia el compose y la CLI, y reinicia. Los datos se quedan. Antes comprueba la carpeta contra su <code>SHA256SUMS</code> y, si la firma de la versión (<code>tonatiuh-&lt;versión&gt;.tar.gz.sig</code>) está junto a la carpeta, esa firma con la llave fijada; <code>--require-signature</code> se detiene sin ella. La CLI de la 0.4.0 no lo comprueba: desde la 0.4.0, usa <code>get.sh</code>, o comprueba antes la firma a mano (arriba). Si la nueva no arranca, vuelve a la que tenías; nunca baja a una versión anterior. También reescribe la unidad de arranque y la configuración de <code>config/</code>; un archivo que editaste se queda, con el nuevo al lado como <code>&lt;nombre&gt;.json.new</code>. Desde la 0.3, mira <a href="#actualizar-desde-la-03">Actualizar desde la 0.3</a>.</td>
+</tr>
+<tr>
+<td><code>sudo tonatiuh create-admin &lt;usuario&gt;</code></td>
+<td>Crea otro administrador si perdiste el acceso (pide la contraseña).</td>
+</tr>
+<tr>
+<td><code>sudo tonatiuh uninstall [--delete-data]</code></td>
+<td>Deshace la instalación (abajo).</td>
+</tr>
+</tbody></table>
+<p>Las <strong>copias cifradas</strong> (días 1 y 15, seis meses) las hace el propio Tonatiuh en <code>/opt/tonatiuh/archives</code>, solo si le das una o más llaves públicas de <a href="https://age-encryption.org">age</a> en <code>archives.recipients</code> de <code>/opt/tonatiuh/config/core.json</code>. Sin llaves no copia nada: nunca guarda una copia sin cifrar. Los días se cambian con <code>archives.days</code> (por ejemplo <code>[1, 8, 15, 22]</code>), y una copia se pide en cualquier momento dejando un archivo <code>request</code> junto a las copias (<code>sudo tonatiuh archive</code> hace lo mismo):</p>
+<pre tabindex="0"><code class="language-bash">sudo touch /opt/tonatiuh/archives/request
+</code></pre>
+<p>En menos de un minuto aparece la copia (con la hora en su nombre) y el archivo <code>request</code> se borra. Las copias de más de seis meses se podan, solo cuando la hora del equipo es de fiar.</p>
+<p>Qué lleva cada uno:</p>
+<ul>
+<li><code>tonatiuh backup</code> lleva todo, también el almacén del recolector: las contraseñas de las cámaras y los secretos de los aparatos agregados, cifrados, junto con su llave (<code>connector-secrets.key</code>). Por eso restaura completo.</li>
+<li>Las copias cifradas de los días 1 y 15 las hace el núcleo, que no puede leer el almacén: llevan las bases, los ajustes, los bloques de los aparatos (<code>connectors.json</code>, sin secretos), los respaldos de configuración del switch (<code>backups/</code>) y los fondos de los pisos (<code>backgrounds/</code>). Esas dos carpetas van en <code>data</code> al restaurar. Si restauras desde una de ellas, vuelve a escribir las contraseñas de los aparatos y de las cámaras.</li>
+</ul>
+<p>Los secretos de los aparatos se guardan cifrados, con su llave en otro archivo del mismo almacén. Eso protege una copia del almacén que no lleve la llave; no protege de quien puede leer todo el disco. Cuida el respaldo como cuidarías esas contraseñas.</p>
+<h2 id="actualizar-desde-la-03">Actualizar desde la 0.3</h2>
+<p>Desde la 0.4 las carpetas y archivos de <code>/opt/tonatiuh</code>, la configuración y las bases de datos tienen nombres en inglés, así que actualizar
+desde la 0.3.x hace más que de costumbre, y con cuidado. <code>get.sh</code> lo hace solo; a mano, corre la CLI del paquete nuevo:</p>
+<pre tabindex="0"><code class="language-bash">sudo sh ./0.5.0/tonatiuh update ./0.5.0
+</code></pre>
+<p>(La orden de la 0.3, <code>sudo tonatiuh actualizar ./0.5.0</code>, hace lo mismo: le pasa la tarea a la nueva.) En orden:</p>
+<ol>
+<li>comprueba que hay disco para una copia completa de <code>/opt/tonatiuh</code> (si no lo hay, no toca nada);</li>
+<li>carga las imágenes de la versión nueva, detiene la 0.3 y copia <code>/opt/tonatiuh</code> entera, al lado, como <code>/opt/tonatiuh.&lt;versión 0.3&gt;-backup-&lt;fecha&gt;</code>;</li>
+<li>migra los datos, los ajustes, los secretos y las dos bases (la migración del propio núcleo, desde la imagen nueva, sin
+red) y renombra sus propios archivos (<code>install.json</code>, <code>tonatiuh.env</code>…);</li>
+<li>arranca la versión nueva y espera a que todos los servicios estén sanos.</li>
+</ol>
+<p>Si algo falla en los pasos 3 o 4, vuelve a la 0.3 <strong>con sus datos</strong>: aparta el árbol migrado a medias (y te dice dónde), pone
+la copia en su lugar y arranca la 0.3 otra vez. Tus datos nunca quedan a medias.</p>
+<p>Al terminar te dice dónde quedó la copia. Guárdala hasta que la versión nueva te convenza y luego bórrala con la orden que te da. Un
+respaldo hecho con <code>tonatiuh respaldar</code> en la 0.3 es un árbol de la 0.3: restáuralo sobre la 0.3 (abajo) y luego actualiza.
+Si desinstalaste la 0.3 y conservaste sus datos, una versión más nueva no instala encima de esos datos (el instalador se detiene y lo dice): instala otra vez la 0.3.1 sobre ellos, con el <code>instalar.sh</code> de su propio paquete de la Release v0.3.1, y luego actualiza.</p>
+<h2 id="restaurar-un-respaldo">Restaurar un respaldo</h2>
+<p>Todavía no hay una orden para restaurar; se hace a mano, con la misma versión instalada:</p>
+<pre tabindex="0"><code class="language-bash">sudo systemctl stop tonatiuh
+</code></pre>
+<p>Si el respaldo está cifrado (<code>.tar.gz.age</code>), descífralo primero con tu llave privada de age, en tu equipo:</p>
+<pre tabindex="0"><code class="language-bash">age -d -i tu-llave.txt tonatiuh-AAAAMMDD-HHMMSS.tar.gz.age &gt; tonatiuh-AAAAMMDD-HHMMSS.tar.gz
+</code></pre>
+<p>Después, en el equipo de Tonatiuh, reemplaza las carpetas con las del respaldo y vuelve a arrancar:</p>
+<pre tabindex="0"><code class="language-bash">sudo tar -xzf tonatiuh-AAAAMMDD-HHMMSS.tar.gz -C /opt/tonatiuh
+</code></pre>
+<pre tabindex="0"><code class="language-bash">sudo tonatiuh recover
+</code></pre>
+<p>El respaldo conserva dueños y permisos de cada carpeta. Si restauras en otro equipo, primero instala ahí la misma versión.</p>
+<h2 id="desinstalar">Desinstalar</h2>
+<pre tabindex="0"><code class="language-bash">sudo tonatiuh uninstall
+</code></pre>
+<p>Muestra lo que va a deshacer y pide confirmación. Deshace exactamente lo que la instalación anotó en <code>/opt/tonatiuh/install.json</code>, al revés: contenedores, imágenes, la unidad de arranque, las reglas del cortafuegos, el anuncio de avahi, la configuración y, si los instaló Tonatiuh, el motor y las dependencias que trajo (solo las que ya nada más usa). El motor solo se va si no tiene nada más: si encuentra contenedores, imágenes o volúmenes que no son de Tonatiuh, o si el motor no contesta, lo deja y te dice por qué. No toca nada que ya estuviera antes. Si la instalación se cortó a la mitad, deshace solo lo que alcanzó a hacer.</p>
+<p>Los datos se quedan en <code>/opt/tonatiuh</code> y una instalación nueva los vuelve a usar. Para borrarlos también:</p>
+<pre tabindex="0"><code class="language-bash">sudo tonatiuh uninstall --delete-data
+</code></pre>
+<p>Esta vez pide que escribas «borrar datos» (o «delete data») para confirmarlo.</p>
+<p>Si Tonatiuh instaló el motor y este se va, también se van su grupo <code>docker</code> (si no existía antes), su interfaz <code>docker0</code> y las reglas que puso Docker (sus cadenas, los saltos a ellas, su MASQUERADE y sus reglas de <code>docker0</code> en FORWARD, solo con la forma exacta que él usa), y la política de FORWARD vuelve a la de antes de instalar si sigue en DROP: no hace falta reiniciar. La cadena <code>DOCKER-USER</code> se va solo si tiene lo que puso Docker; con cualquier regla tuya se queda entera, igual que cualquier regla tuya aunque se parezca o nombre <code>docker0</code>.</p>
+<h2 id="dónde-vive-todo">Dónde vive todo</h2>
+<p>Todo está en <code>/opt/tonatiuh</code>. Fuera de ahí solo quedan la orden <code>/usr/local/bin/tonatiuh</code>, la unidad de arranque (<code>/etc/systemd/system/tonatiuh.service</code> o <code>/etc/init.d/tonatiuh</code>) y, si dijiste que sí, el anuncio de avahi y las reglas del cortafuegos. Todo eso está anotado en el manifiesto.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Carpeta</th>
+<th>Qué guarda</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>data</code>, <code>anchor</code></td>
+<td>Las bases de datos y el ancla de la bitácora.</td>
+</tr>
+<tr>
+<td><code>settings</code>, <code>store</code></td>
+<td>Lo contestado en el primer arranque y los bloques de los aparatos; los secretos cifrados del recolector.</td>
+</tr>
+<tr>
+<td><code>config</code>, <code>compose</code>, <code>tonatiuh.env</code></td>
+<td>La configuración que escribió el instalador.</td>
+</tr>
+<tr>
+<td><code>secrets</code></td>
+<td>Las llaves entre servicios y las credenciales de los aparatos, cada servicio en su carpeta.</td>
+</tr>
+<tr>
+<td><code>agents</code>, <code>mqtt</code></td>
+<td>Los usuarios MQTT de los agentes; la CA y el certificado de su broker.</td>
+</tr>
+<tr>
+<td><code>edge</code>, <code>executor</code>, <code>pin</code></td>
+<td>Los certificados de la entrada web y su CA local, el diario del ejecutor y el PIN.</td>
+</tr>
+<tr>
+<td><code>archives</code>, <code>backups</code></td>
+<td>Las copias cifradas y los respaldos de <code>tonatiuh backup</code>.</td>
+</tr>
+</tbody></table>
+<p>En Fedora, AlmaLinux y Rocky (SELinux activo), las carpetas se montan con la etiqueta que SELinux necesita; no hay que desactivarlo.</p>
+<h2 id="límites-conocidos">Límites conocidos</h2>
+<ul>
+<li><strong>La autoridad de certificados propia de la entrada web dura 3600 días.</strong> La entrada de cada instalación crea su CA local en su primer arranque; la raíz de esa CA dura 3600 días (unos 9,9 años), y el Caddy que trae Tonatiuh no la renueva. Caddy se niega a arrancar cuando a esa raíz no le quedan más que los 800 días de su intermedio, así que la entrada deja de arrancar unos 7,7 años después del primer arranque. Volver a crear la CA (una raíz nueva, y aceptar de nuevo su huella en el navegador) está previsto como una orden de <code>tonatiuh</code> antes de esa fecha; todavía no hay un paso soportado para hacerlo.</li>
+</ul>
+<h2 id="si-algo-falla">Si algo falla</h2>
+<ul>
+<li><code>sudo tonatiuh status</code> dice qué servicio no está sano.</li>
+<li><code>sudo tonatiuh logs &lt;servicio&gt;</code> dice por qué.</li>
+<li><code>sudo tonatiuh recover</code> vuelve a levantar todo.</li>
+<li>Si el instalador dice que <strong>el espejo de tu distro falló</strong>, es el servidor de paquetes de tu distribución (a veces está a medio actualizar): ya lo intentó 3 veces. Espera unos minutos y repite la misma orden; si falló antes de tocar nada lo dice, y si no, sigue desde donde se quedó.</li>
+<li>Si cambiaste de red y el equipo tiene otra IP, vuelve a correr el instalador del mismo paquete: reescribe la configuración y conserva los datos.</li>
+<li>En Podman, arranca y detén Tonatiuh con <code>tonatiuh</code> o su servicio (<code>sudo systemctl restart tonatiuh</code>), no con <code>podman compose … down</code> y <code>up</code> a mano. El motivo: Podman deja un archivo por red en <code>/run/sysctl.d</code> después de <code>down</code>, y en el siguiente <code>up</code> el «sin reenvío» de una red interna puede caer en la red por la que se llega al panel. Si el panel dejó de contestar después de un <code>down</code>/<code>up</code> a mano y <code>tonatiuh status</code> dice que todo está sano, reinicia el equipo, o corre <code>sudo podman compose --env-file /opt/tonatiuh/tonatiuh.env -f /opt/tonatiuh/compose/compose.yml down</code> y luego <code>sudo tonatiuh recover</code>, que limpia esos archivos antes de arrancar.</li>
+</ul>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../installation.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

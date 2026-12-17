@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Una PC con el agente · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="index.html">Tutoriales</a></li><li><a href="../devices/index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="una-pc-con-el-agente">Una PC con el agente</h1>
+<p><em>English: <a href="../../tutorials/pc-agent.html">../../tutorials/pc-agent.md</a></em></p>
+<p>Una PC o un servidor le cuenta a Tonatiuh cómo está por medio de un <strong>agente</strong>: un programa chico en esa computadora que publica su CPU, memoria, discos y tiempo encendido cada minuto. Tonatiuh nunca se conecta a la PC; el agente solo publica. Tonatiuh todavía no trae un agente: tú configuras uno que publique lo que dice el protocolo de agentes. Detalles: <a href="../devices/pcs.html#agent">la guía de PC</a> y <a href="../agentes.html">Agentes</a>.</p>
+<p>El broker ya lo deja listo el instalador: no hay nada que configurar para él.</p>
+<ol>
+<li><p>Asegúrate de que la PC esté en tu inventario (apruébala en <strong>Equipos → Por aprobar</strong> si no lo está).</p>
+</li>
+<li><p>En «Agregar aparato», busca <code>agent</code>, elige <strong>PCs y servidores con un agente</strong> y enciende el conector «agent». No necesita campos.</p>
+</li>
+<li><p>En la ficha de la PC, presiona <strong>Dar de alta el agente</strong> para crear su credencial. Pide el PIN. Tonatiuh muestra el usuario, la contraseña y el tema del agente, con una configuración de ejemplo. La contraseña se ve <strong>una sola vez</strong>: cópiala ya. El usuario y el tema se pueden volver a ver en la ficha.</p>
+<p><img src="../../img/tutorials/es/pc-agent-credentials.png" alt="Las credenciales del agente; la contraseña se ve una sola vez"></p>
+</li>
+<li><p>En la PC, configura un agente con esa credencial y el broker de Tonatiuh (MQTT con TLS, puerto 8883), como explica <a href="../agentes.html">Agentes</a> (trae un agente mínimo de ejemplo para Linux), y arráncalo.</p>
+</li>
+<li><p>Abre la ficha de la PC en Tonatiuh. En un minuto o dos muestra CPU, memoria, discos y tiempo encendido, y cuándo llegó el último mensaje.</p>
+<p><img src="../../img/tutorials/es/pc-agent-device.png" alt="La ficha de una PC con los datos de su agente"></p>
+</li>
+</ol>
+<p><strong>¿No llega nada?</strong> La ficha de la PC dice si el broker ya tiene el agente y cuántos mensajes se descartaron (muy grandes, ilegibles o antes de tiempo). Revisa el servidor, el puerto 8883, el certificado de la CA, el usuario y la contraseña del agente.</p>
+<p>Si pierdes la contraseña, <strong>Rotar</strong> da una nueva; <strong>Revocar</strong> quita el agente. Los dos piden el PIN.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../tutorials/pc-agent.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

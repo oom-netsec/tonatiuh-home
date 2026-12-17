@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Tonatiuh: manual de uso · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../es/index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="index.html">Inicio</a></li><li><a href="instalacion.html">Instalar</a></li><li><a href="usuario.html" aria-current="page">Guía</a></li><li><a href="tutorials/index.html">Tutoriales</a></li><li><a href="devices/index.html">Aparatos</a></li><li><a href="conectores.html">Conectores</a></li><li><a href="agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="tonatiuh-manual-de-uso">Tonatiuh: manual de uso</h1>
+<p>Tonatiuh es un panel para ver tu red de casa: qué aparatos están conectados, si hay internet y de quién fue la culpa cuando se cayó. Se abre desde el navegador de cualquier computadora, tableta o teléfono conectado a tu red.</p>
+<p>Este manual es para usarlo. Para instalarlo, lee <a href="instalacion.html">el manual de instalación</a>. Para agregar tu router, tus switches, tus puntos de acceso, tus cámaras y otros aparatos con «Agregar aparato», mira <a href="devices/index.html">Aparatos que Tonatiuh lee</a> (qué lee Tonatiuh de cada marca y hasta dónde se probó) y los <a href="tutorials/index.html">tutoriales</a>.</p>
+<blockquote>
+<p><em>English version: <a href="../user.html">docs/user.md</a>.</em></p>
+</blockquote>
+<h2 id="1-el-primer-arranque">1. El primer arranque</h2>
+<p>Al terminar, el instalador imprime dos cosas: la dirección del panel (normalmente <code>https://tonatiuh.local</code>) y un <strong>código de un uso</strong> de 8 letras y números. Si lo perdiste, en el servidor escribe <code>tonatiuh status</code> y lo vuelve a mostrar.</p>
+<ol>
+<li><p>Abre la dirección en el navegador. La primera vez el navegador avisará que la conexión «no es privada» o que el certificado «no es de confianza»: lee la sección 2 antes de seguir.</p>
+</li>
+<li><p>Escribe el código de un uso y oprime <strong>Seguir</strong>.</p>
+<p><img src="capturas/first-run-code.png" alt="Primer paso del asistente: el código de un uso"></p>
+</li>
+<li><p>Elige el idioma. Lo puedes cambiar después en Ajustes.</p>
+</li>
+<li><p>Crea tu cuenta de administrador: un usuario (minúsculas, números, punto o guion) y una contraseña de <strong>al menos 12 caracteres</strong>. Escríbela dos veces.</p>
+</li>
+<li><p>Elige un <strong>PIN</strong> de 6 a 8 cifras, distinto de la contraseña. Se pide cada vez que algo cambia en un aparato (sección 6).</p>
+</li>
+<li><p>Decide si Tonatiuh mide la velocidad de internet. Para medirla se conecta unas veces al día a <code>speed.cloudflare.com</code>. Es lo único que sale a internet mientras no agregues un aparato. Puedes dejarla apagada.</p>
+<p><img src="capturas/first-run-speed.png" alt="El paso de la velocidad, con su aviso"></p>
+</li>
+<li><p>Si quieres, escribe el nombre de tu proveedor de internet y de tu casa. Los dos son opcionales.</p>
+</li>
+<li><p>Oprime <strong>Terminar</strong>. La página muestra la <strong>huella del certificado</strong>: anótala o déjala abierta para la sección 2. Después oprime <strong>Entrar</strong> y entra con la cuenta que acabas de crear.</p>
+<p><img src="capturas/first-run-fingerprint.png" alt="Al terminar: la huella del certificado"></p>
+</li>
+</ol>
+<p>El código sirve <strong>una sola vez</strong> y vence a las 24 horas. Si escribes un código equivocado cinco veces, el asistente se bloquea 15 minutos. Nadie más en tu Wi-Fi puede quedarse con el panel sin ese código.</p>
+<p>Si el código ya venció y no alcanzaste a terminar, la cuenta se crea desde la consola del servidor, como lo explica el manual de instalación.</p>
+<h2 id="2-el-aviso-del-navegador-y-la-huella">2. El aviso del navegador y la huella</h2>
+<p>Tonatiuh cifra la conexión con un certificado que genera tu propio servidor, no una empresa de internet. Por eso el navegador no lo reconoce y avisa la primera vez. Es normal.</p>
+<p><strong>Para comprobar que es tu Tonatiuh</strong> y no otro aparato haciéndose pasar por él:</p>
+<ol>
+<li>En el aviso del navegador, abre los detalles del certificado (en Chrome y Edge: «No es seguro» → «El certificado no es válido»; en Firefox: «Avanzado» → «Ver certificado»).</li>
+<li>Busca la <strong>huella SHA-256</strong> del certificado de la autoridad (la «CA» de Tonatiuh).</li>
+<li>Compárala con la que mostró el asistente al terminar. Si son iguales, acepta y sigue. Si no, no escribas tu contraseña y revisa a qué dirección entraste.</li>
+</ol>
+<p><strong>Instalar la CA (opcional).</strong> Si instalas el certificado de la CA de Tonatiuh en tu computadora o teléfono, el navegador deja de avisar. No es obligatorio: sin instalarlo, Tonatiuh funciona igual. La CA se baja de la página sin cifrar del servidor (<code>http://</code>, puerto 80); el manual de instalación tiene <a href="instalacion.html#instalar-la-ca">los pasos para cada sistema</a>. Instálala solo en tus aparatos y solo si la huella coincide.</p>
+<h2 id="3-la-portada-y-en-tu-red">3. La portada y «En tu red»</h2>
+<p>La portada resume tu casa: cuántos aparatos están en línea, cuáles piden atención, cuánto se está bajando y subiendo ahora, y quién está en casa.</p>
+<p><img src="capturas/home.png" alt="La portada"></p>
+<p>Mientras tu inventario está vacío (una instalación nueva), la portada es <strong>«En tu red»</strong>: todo lo que Tonatiuh ha visto en tu red, con su dirección, su MAC, el fabricante, cuándo se vio por última vez y si está conectado ahora. Siempre la encuentras en <strong>Equipos → En tu red</strong>.</p>
+<p><img src="capturas/on-your-network.png" alt="En tu red"></p>
+<p>Lo nuevo entra al inventario solo cuando lo apruebas:</p>
+<ul>
+<li><strong>Aprobar todos</strong> aprueba de una vez todo lo pendiente, cada uno con el nombre que Tonatiuh le sugiere. Puedes cambiar los nombres después, desde la ficha de cada aparato.</li>
+<li>En <strong>Equipos → Por aprobar</strong> apruebas uno por uno, das de alta un aparato con todos sus datos o dices que reemplaza a otro.</li>
+</ul>
+<p>Un aparato aprobado deja de avisar como desconocido. Lo que no apruebas sigue apareciendo en «En tu red».</p>
+<h2 id="4-internet-y-el-informe-del-proveedor">4. Internet y el informe del proveedor</h2>
+<p>En <strong>Operación → Salud</strong> ves si hay internet, la latencia, la pérdida de paquetes y la última velocidad medida.</p>
+<p>En <strong>Operación → Proveedor</strong> ves cuánto tiempo no hubo internet en los últimos 30 días, por día y por mes, y <strong>de quién fue la falla</strong>:</p>
+<ul>
+<li><strong>Por el proveedor:</strong> el módem de tu casa contestaba, pero internet no.</li>
+<li><strong>En la casa:</strong> falló algo de tu lado (el módem, un cable, la corriente).</li>
+</ul>
+<p>El título del informe es el nombre del proveedor que escribiste en el primer arranque. El botón <strong>Imprimir</strong> lo deja listo para papel, por si tienes que reclamar.</p>
+<p><img src="capturas/provider.png" alt="El informe del proveedor"></p>
+<p>En <strong>Operación → Salud</strong> también está la salud del servidor donde corre Tonatiuh: temperatura, memoria, disco y carga. En una Raspberry Pi, además, avisa si le faltó corriente o si se frenó por calor.</p>
+<p><img src="capturas/health.png" alt="Salud"></p>
+<h2 id="5-las-cámaras">5. Las cámaras</h2>
+<p>En <strong>Cámaras</strong> ves todas tus cámaras, cada una con su lugar en la casa y si está en línea. Para cuidar la red y el servidor, el video está apagado hasta que tocas una cámara o <strong>Encender todas</strong>. Una cámara aparece aquí cuando la agregas como aparato (en <strong>Equipos</strong>) con su tipo de cámara; su contraseña se escribe una vez en su ficha y Tonatiuh no la vuelve a mostrar.</p>
+<p><img src="capturas/cameras.png" alt="Cámaras"></p>
+<h2 id="6-el-pin-lo-que-cambia-algo">6. El PIN: lo que cambia algo</h2>
+<p>Mirar nunca pide PIN. Lo que <strong>cambia algo</strong> en un aparato o en Tonatiuh sí lo pide, y queda anotado en la <strong>bitácora</strong> (<strong>Operación → Bitácora</strong>): quién lo hizo, cuándo y qué pasó.</p>
+<p>Piden PIN:</p>
+<ul>
+<li><strong>Bloquear o desbloquear</strong> un aparato en el Wi-Fi. Sale de tu red hasta que lo desbloquees.</li>
+<li><strong>Cambiar un puerto del switch</strong>: apagarlo, prenderlo, reiniciarlo, cambiar su VLAN o su energía (PoE), o aplicar un plan de puerto. Si apagas el puerto equivocado, se corta lo que esté conectado ahí: Tonatiuh avisa antes qué queda sin red.</li>
+<li><strong>Programar</strong> una de esas acciones para más tarde, o confirmar una programada.</li>
+<li><strong>Cuentas</strong>: crear, editar o borrar usuarios, y crear o revocar llaves de pantallas de pared.</li>
+<li><strong>Agentes de las computadoras</strong>: darlos de alta, cambiar su contraseña o revocarlos.</li>
+<li><strong>Respaldos de configuración</strong>: bajar el archivo completo (trae contraseñas) o borrar un respaldo.</li>
+<li><strong>Importar</strong> un inventario completo.</li>
+</ul>
+<p>Si escribes mal el PIN varias veces seguidas, se bloquea unos minutos.</p>
+<h2 id="7-cuentas-y-roles">7. Cuentas y roles</h2>
+<p>En <strong>Ajustes → Usuarios</strong> el administrador crea las cuentas de la familia. Hay tres roles:</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Rol</th>
+<th>Qué puede</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Administra</strong> (administrador)</td>
+<td>Todo: ver, aprobar aparatos, editar el inventario y, con el PIN, las acciones de la sección 6.</td>
+</tr>
+<tr>
+<td><strong>Lector</strong></td>
+<td>Ve todo, no cambia nada. Útil para que cualquiera en casa sepa si hay internet.</td>
+</tr>
+<tr>
+<td><strong>Pared</strong></td>
+<td>Una pantalla fija (una tableta en la pared). Entra con una <strong>llave</strong> en lugar de usuario y contraseña, y solo muestra.</td>
+</tr>
+</tbody></table>
+<p><img src="capturas/users.png" alt="Usuarios"></p>
+<p>Cada persona tiene su propia cuenta y sus preferencias: idioma, tema y si quiere menos movimiento en la pantalla. El PIN es uno solo para la casa; compártelo solo con quien deba poder cambiar cosas.</p>
+<h2 id="8-si-algo-no-funciona">8. Si algo no funciona</h2>
+<ul>
+<li><strong>No abre <code>tonatiuh.local</code>:</strong> usa la dirección IP del servidor (la imprime el instalador y la repite <code>tonatiuh status</code>).</li>
+<li><strong>Olvidé la contraseña:</strong> otro administrador te pone una nueva en <strong>Ajustes → Usuarios</strong>. Si no hay otro, se hace desde la consola del servidor (manual de instalación).</li>
+<li><strong>Un aparato aparece como caído:</strong> su ficha dice desde cuándo y qué revisar. En <strong>Operación → Salud</strong> están los avisos de toda la red.</li>
+</ul>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../user.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

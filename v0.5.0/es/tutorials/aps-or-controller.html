@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Puntos de acceso o un controlador Wi-Fi · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="index.html">Tutoriales</a></li><li><a href="../devices/index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="puntos-de-acceso-o-un-controlador-wi-fi">Puntos de acceso o un controlador Wi-Fi</h1>
+<p><em>English: <a href="../../tutorials/aps-or-controller.html">../../tutorials/aps-or-controller.md</a></em></p>
+<p>Quién está en el Wi-Fi, en qué punto de acceso y qué tan buena es su señal: eso lo saben los puntos de acceso, o el controlador que los maneja.</p>
+<h2 id="1-encuentra-la-guía-de-tu-sistema">1. Encuentra la guía de tu sistema</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Tu Wi-Fi</th>
+<th>Guía</th>
+<th>En la 0.4</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Controlador embebido Cisco Catalyst 9800 (EWC)</td>
+<td><a href="../devices/cisco.html#ewc">EWC</a></td>
+<td>Disponible</td>
+</tr>
+<tr>
+<td>UniFi Network (aplicación o consola)</td>
+<td><a href="../devices/ubiquiti.html#unifi">UniFi</a></td>
+<td>Verificado en el software del fabricante para entrar, el rol y el sitio; clientes, APs y switches todavía no</td>
+</tr>
+<tr>
+<td>Controlador TP-Link Omada</td>
+<td><a href="../devices/tp-link.html#omada">Omada</a></td>
+<td>Verificado en el software del fabricante para el token y el sitio; clientes, APs y switches todavía no</td>
+</tr>
+<tr>
+<td>Un router que también es tu punto de acceso</td>
+<td><a href="your-router.html">Tu router</a></td>
+<td>Depende del router</td>
+</tr>
+<tr>
+<td>TP-Link Deco, eero, Google o Nest Wifi</td>
+<td><a href="../devices/tp-link.html#deco">Deco</a>, <a href="../devices/other.html#cloud-mesh">Malla en la nube</a></td>
+<td>Solo por descubrimiento</td>
+</tr>
+</tbody></table>
+<p>Los sistemas en malla que solo se manejan en la nube no tienen interfaz local que leer: Tonatiuh ve cada unidad en la red, no sus clientes.</p>
+<h2 id="2-ejemplo-un-controlador">2. Ejemplo: un controlador</h2>
+<p>Los controladores piden dos cosas: un usuario de solo lectura y, como usan https, la <strong>huella</strong> del certificado, para que Tonatiuh sepa que habla con tu controlador y con nadie más.</p>
+<ol>
+<li>En el controlador, crea el usuario de solo lectura como dice su guía (para el EWC: un usuario de privilegio 1 para RESTCONF, <a href="../devices/cisco.html#ewc">guía del EWC</a>).</li>
+<li>Copia la huella del certificado del controlador (su guía dice dónde).</li>
+<li>En «Agregar aparato», elige tu controlador, presiona <strong>Configurar la conexión</strong> y escribe su dirección, la huella y el usuario.</li>
+<li>Presiona <strong>«Probar conexión»</strong> y guarda.</li>
+</ol>
+<p><img src="../../img/tutorials/es/aps-or-controller-wifi.png" alt="Wi-Fi: cuántos clientes tiene cada punto de acceso, y su señal"></p>
+<p>En un minuto aparecen los clientes Wi-Fi con su punto de acceso, su banda y su señal. Lo que entra por cable o por otro router, el controlador no lo ve.</p>
+<p>Sigue: <a href="camera.html">una cámara</a>.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../tutorials/aps-or-controller.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

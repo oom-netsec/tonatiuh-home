@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Cisco · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="cisco">Cisco</h1>
+<p><em>Español: <a href="../es/devices/cisco.html">es/devices/cisco.md</a></em></p>
+<p>Tonatiuh reads Cisco switches and the Catalyst 9800 embedded wireless controller with a <strong>read-only</strong> user. It never changes their configuration while reading.</p>
+<h2 id="ios-switches">IOS switches</h2>
+<p>Catalyst switches with IOS or IOS XE (Catalyst, WS-C, C1000, C2960, C3560, C3650, C3850, C9200, C9300, C9500, also written without the C, and IE). They are read by the <strong>cisco-ios</strong> connector over SNMPv3.</p>
+<p><strong>Verified:</strong> not yet on a real switch or on Cisco&#39;s software. Nothing here claims more than that.</p>
+<h3 id="create-the-read-only-user">Create the read-only user</h3>
+<ol>
+<li><p>Create an SNMPv3 user with authPriv and a read-only view. From the switch&#39;s configuration mode, with Tonatiuh at 192.0.2.10 as an example (per Cisco docs for IOS XE 17.15.x on Catalyst 9300 for the group and user, and Cisco&#39;s IOS XE SNMP configuration guide for the view):</p>
+<pre tabindex="0"><code class="language-text">ip access-list standard TONATIUH-SNMP
+ permit host 192.0.2.10
+snmp-server view TONATIUH-RO iso included
+snmp-server group TONATIUH-RO v3 priv read TONATIUH-RO access TONATIUH-SNMP
+snmp-server user tonatiuh-ro TONATIUH-RO v3 auth sha &lt;a long random password&gt; priv aes 128 &lt;another long random password&gt;
+</code></pre>
+<p>The group has a <code>read</code> view and no <code>write</code> view, so the user can only read. The access list lets only Tonatiuh&#39;s address use it. Use SHA for authentication and AES 128 for privacy, with passwords of at least 8 characters: that is what the cisco-ios connector speaks.</p>
+</li>
+<li><p>Only if the switch has no v3: v2c with a read-only community (it travels in clear text). The cisco-ios connector speaks only SNMPv3, so a v2c switch is added as a generic SNMP switch (see <a href="#small-business">Small Business</a>), and you lose what only the Cisco connector reads (CDP neighbours and backups).</p>
+</li>
+<li><p>In «Add device», fill in its address and the read-only user, then press «Test connection».</p>
+</li>
+</ol>
+<p>Configuration backups are a write-side task: the executor asks the switch to copy its configuration to a single-use TFTP, with its own separate user. The read-only user above cannot do it.</p>
+<h3 id="what-you-see">What you see</h3>
+<ul>
+<li>System: uptime, temperature and CPU</li>
+<li>Each port: link, speed, traffic and errors</li>
+<li>Which MAC is behind which port, VLANs and CDP neighbours</li>
+<li>PoE per port, if the switch has it</li>
+<li>Configuration backups, on request</li>
+</ul>
+<h3 id="what-you-dont-see">What you don&#39;t see</h3>
+<ul>
+<li>The saved configuration is only seen in backups</li>
+<li>Which client is on Wi-Fi and its signal: a switch does not know</li>
+</ul>
+<h2 id="small-business">Small Business</h2>
+<p>Cisco Small Business and CBS switches (SG, CBS). They are read by the generic <strong>snmp</strong> connector, with standard MIBs (IF-MIB, BRIDGE and Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).</p>
+<p><strong>Verified:</strong> not yet on a real Cisco switch. The generic SNMP reading was checked in the lab against net-snmp with seeded switch tables, not Cisco&#39;s firmware.</p>
+<h3 id="create-the-read-only-user-1">Create the read-only user</h3>
+<ol>
+<li>Turn on SNMP v3 with a read-only user (authPriv). In the web page: create a view that includes everything in <strong>SNMP → Views</strong>, a group in <strong>SNMP → Groups</strong> with that view as <strong>Read</strong> only (no Write, no Notify) and security level <strong>Authentication and Privacy</strong>, then a user <code>tonatiuh-ro</code> in that group in <strong>SNMP → Users</strong> (per Cisco docs for the Cisco Business 350 Series, administration guide updated December 2021). SNMP is off from the factory: turn on <strong>SNMP Service</strong> in <strong>Security → TCP/UDP Services</strong> (per Cisco docs for the Cisco Business 350 Series, administration guide updated December 2021).</li>
+<li>Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never <code>public</code>.</li>
+<li>Allow it only from Tonatiuh&#39;s address. For v3, use an access profile in <strong>Security → Mgmt Access Method → Access Profiles</strong> with a rule in <strong>Profile Rules</strong> that permits SNMP from Tonatiuh&#39;s address; anything an active profile does not match is dropped, so add a rule for your own computer&#39;s web access first. For a v2c community, set its <strong>SNMP Management Station</strong> to <strong>User Defined</strong> with Tonatiuh&#39;s address (per Cisco docs for the Cisco Business 350 Series, administration guide updated December 2021).</li>
+<li>In «Add device», fill in its address and the read-only user, then press «Test connection».</li>
+</ol>
+<p>Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128, or DES if you set <strong>des</strong> for a switch that offers no AES (Tonatiuh never falls back to DES on its own). Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.</p>
+<h3 id="what-you-see-1">What you see</h3>
+<ul>
+<li>System: name, model, uptime and temperature if it publishes it</li>
+<li>Each port: link, speed, traffic and errors</li>
+<li>Which MAC is behind which port, and LLDP neighbours</li>
+<li>PoE per port, if the switch has it</li>
+</ul>
+<h3 id="what-you-dont-see-1">What you don&#39;t see</h3>
+<ul>
+<li>Which client is on Wi-Fi and its signal: a switch does not know</li>
+<li>What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)</li>
+<li>PoE power per port: the standard MIB has only its state and class</li>
+<li>With v2c, the community travels in clear text, and Tonatiuh says so on the switch</li>
+</ul>
+<h2 id="ewc">EWC</h2>
+<p>The Catalyst 9800 embedded wireless controller (C9800, EWC, C91xxAXI access points running the controller). It is read by the <strong>cisco-ewc</strong> connector over RESTCONF, with the controller&#39;s certificate pinned by its fingerprint.</p>
+<p><strong>Verified:</strong> not yet on a real controller or on Cisco&#39;s software.</p>
+<h3 id="create-the-read-only-user-2">Create the read-only user</h3>
+<ol>
+<li><p>Create a read-only user (privilege 1) for RESTCONF and give privilege 1 NACM read rules (per Cisco docs for the Catalyst 9800 programmability guide, 17.5 and later, and the IOS XE 26.x programmability guide). The last line is run from privileged EXEC mode, not configuration mode:</p>
+<pre tabindex="0"><code class="language-text">username tonatiuh-ro privilege 1 secret &lt;a long random password&gt;
+ip http secure-server
+restconf
+request platform software yang-management nacm populate-read-rules privilege 1
+</code></pre>
+<p>Never raise this user to privilege 15. RESTCONF follows NACM, and without NACM rules only privilege 15 can read anything; the read rules give privilege 1 read-only access (get, get-config, get-schema) with secrets masked. Cisco documents this read-only user from release 17.5 (per Cisco docs for the Catalyst 9800 programmability guide, 17.5 and later). Before 17.5, Cisco&#39;s guide says NETCONF needed privilege 15, so a read-only user may not work on older releases (not yet confirmed for RESTCONF).</p>
+</li>
+<li><p>Copy the controller&#39;s certificate fingerprint (SHA-256). Your browser shows it in the certificate details of the controller&#39;s page, or, from a computer on the same network:</p>
+<pre tabindex="0"><code class="language-bash">openssl s_client -connect 192.0.2.3:443 &lt;/dev/null 2&gt;/dev/null | openssl x509 -noout -fingerprint -sha256
+</code></pre>
+</li>
+<li><p>In «Add device», fill in its address and the read-only user, then press «Test connection». The RESTCONF address looks like <code>https://192.0.2.3/restconf/data/</code>.</p>
+</li>
+</ol>
+<h3 id="what-you-see-2">What you see</h3>
+<ul>
+<li>Wi-Fi clients: which AP, which band and their signal</li>
+<li>The APs and their neighbours</li>
+</ul>
+<h3 id="what-you-dont-see-2">What you don&#39;t see</h3>
+<ul>
+<li>What comes in by cable or through another router</li>
+</ul>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your model works (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the brand, model and firmware version, and what Tonatiuh showed. Never paste IP addresses, MAC addresses, serial numbers or passwords.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/cisco.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

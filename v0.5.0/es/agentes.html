@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Agentes: cómo una PC le cuenta a Tonatiuh cómo está · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../es/index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="index.html">Inicio</a></li><li><a href="instalacion.html">Instalar</a></li><li><a href="usuario.html">Guía</a></li><li><a href="tutorials/index.html">Tutoriales</a></li><li><a href="devices/index.html">Aparatos</a></li><li><a href="conectores.html">Conectores</a></li><li><a href="agentes.html" aria-current="page">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="agentes-cómo-una-pc-le-cuenta-a-tonatiuh-cómo-está">Agentes: cómo una PC le cuenta a Tonatiuh cómo está</h1>
+<p><em>English: <a href="../agents.html">../agents.md</a></em></p>
+<p>Un <strong>agente</strong> es un programa chico que corre en una PC o un servidor de la casa y publica, cada minuto, cómo está ese equipo: CPU, RAM, discos, servicios y parches. Tonatiuh lo muestra en la ficha del equipo y avisa si algo se cae.</p>
+<p>Tonatiuh no trae un agente oficial. Lo que publica es el <strong>protocolo</strong>: cualquiera puede escribir el suyo con lo que aquí se dice. La fuente de verdad es <code>contract/agents.yaml</code>; si esta página y ese archivo no coinciden, gana el archivo.</p>
+<h2 id="lo-que-un-agente-nunca-hace">Lo que un agente nunca hace</h2>
+<p>El agente <strong>publica y nada más</strong>:</p>
+<ul>
+<li>no se suscribe a ningún tema;</li>
+<li>no recibe órdenes ni archivos;</li>
+<li>no ejecuta nada que venga de Tonatiuh;</li>
+<li>no abre puertos;</li>
+<li>no publica fuera de su tema.</li>
+</ul>
+<p>Tonatiuh nunca se conecta a la PC. El broker se encarga de que así sea: el usuario de cada agente solo puede escribir en su propio tema (ACL).</p>
+<h2 id="darlo-de-alta">Darlo de alta</h2>
+<ol>
+<li>En Tonatiuh, en la ficha del equipo, da de alta su agente. Pide el PIN.</li>
+<li>Tonatiuh enseña el usuario (<code>agente-</code> y 32 cifras hexadecimales), la contraseña y el tema. La contraseña se enseña <strong>una sola vez</strong>: guárdala, Tonatiuh solo guarda su hash. El usuario y el tema se pueden volver a ver en la ficha del equipo.</li>
+<li><strong>Rotar</strong> da una contraseña nueva y la anterior deja de servir. <strong>Revocar</strong> quita la credencial. Las dos piden PIN.</li>
+</ol>
+<p>Una credencial es de un solo equipo. Tonatiuh admite hasta 24 agentes. El usuario conserva su prefijo <code>agente-</code>: es una credencial, así que no se renombró en 0.4.</p>
+<h2 id="leerlos-el-conector-agent">Leerlos: el conector <code>agent</code></h2>
+<p>Tonatiuh lee los agentes con su conector <code>agent</code>. No necesita ajustes: desde 0.4 lee solo el broker que monta el instalador (<code>mosquitto:1883</code>). Enciéndelo y déjalo vacío; llena <code>computer.broker</code> solo si tus agentes publican en otro broker.</p>
+<h2 id="la-conexión">La conexión</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Protocolo</td>
+<td>MQTT (3.1.1 o 5)</td>
+</tr>
+<tr>
+<td>Servidor</td>
+<td>La IP o el nombre de Tonatiuh en la red de la casa (por ejemplo <code>tonatiuh.local</code>)</td>
+</tr>
+<tr>
+<td>Puerto</td>
+<td>8883, con TLS</td>
+</tr>
+<tr>
+<td>Certificado</td>
+<td>El agente comprueba el del broker con la CA del MQTT de Tonatiuh (<code>/opt/tonatiuh/mqtt/ca.crt</code>; mira <a href="#getting-the-ca">Conseguir la CA</a>). Esa CA no cambia cuando se renueva el certificado del broker</td>
+</tr>
+<tr>
+<td>Usuario y contraseña</td>
+<td>Los que dio el alta</td>
+</tr>
+<tr>
+<td>Tema</td>
+<td><code>tonatiuh/agent/&lt;usuario&gt;/state</code> (protocolo v2)</td>
+</tr>
+<tr>
+<td>QoS</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Retenido</td>
+<td>No: un estado viejo no se repite cuando alguien se reconecta</td>
+</tr>
+</tbody></table>
+<p><a id="getting-the-ca"></a></p>
+<h3 id="conseguir-la-ca">Conseguir la CA</h3>
+<p>La CA del broker es <code>ca.crt</code> en la carpeta <code>mqtt</code> de la instalación: <code>/opt/tonatiuh/mqtt/ca.crt</code> (o <code>&lt;DIR&gt;/mqtt/ca.crt</code> si instalaste con <code>--root DIR</code>). Solo root puede leer esa carpeta, así que:</p>
+<ol>
+<li>En la máquina de Tonatiuh, muéstrala: <code>sudo cat /opt/tonatiuh/mqtt/ca.crt</code>.</li>
+<li>En la PC, guarda ese texto, de <code>-----BEGIN CERTIFICATE-----</code> a <code>-----END CERTIFICATE-----</code> incluidos, como <code>/etc/tonatiuh-agent/ca.crt</code> (la ruta que usa el ejemplo de abajo).</li>
+</ol>
+<p>Un certificado es público, así que copiarlo no tiene riesgo. Nunca copies <code>ca.key</code>, que está al lado: es la llave privada de la CA y nunca sale de la máquina de Tonatiuh.</p>
+<h2 id="el-mensaje">El mensaje</h2>
+<p>Es JSON, con los nombres de los campos en inglés. Todo es opcional salvo <code>v</code> y <code>sent</code>.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Campo</th>
+<th>Tipo</th>
+<th>Qué es</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>v</code></td>
+<td><code>2</code></td>
+<td>Versión del protocolo</td>
+</tr>
+<tr>
+<td><code>sent</code> (enviado)</td>
+<td>fecha y hora RFC 3339</td>
+<td>La hora del agente. Si difiere más de 10 min de la del servidor, se usa la del servidor y se dice</td>
+</tr>
+<tr>
+<td><code>cpu</code></td>
+<td>porcentaje</td>
+<td>Uso de CPU</td>
+</tr>
+<tr>
+<td><code>ram</code></td>
+<td>porcentaje</td>
+<td>Uso de memoria</td>
+</tr>
+<tr>
+<td><code>uptime_h</code> (encendido)</td>
+<td>horas</td>
+<td>Tiempo desde que arrancó</td>
+</tr>
+<tr>
+<td><code>disks</code> (discos)</td>
+<td>lista de <code>{name, pct, free_gb}</code> (nombre, % usado, GB libres)</td>
+<td>Hasta 16 discos</td>
+</tr>
+<tr>
+<td><code>services</code> (servicios)</td>
+<td>lista de <code>{name, active}</code> (nombre, activo)</td>
+<td>Solo los que el dueño puso a vigilar en la ficha del equipo; los demás se ignoran. Hasta 32</td>
+</tr>
+<tr>
+<td><code>os</code> (sistema)</td>
+<td><code>{name, version}</code></td>
+<td>El sistema operativo</td>
+</tr>
+<tr>
+<td><code>patches</code> (parches)</td>
+<td><code>{pending, reviewed}</code> (pendientes, revisado)</td>
+<td>Actualizaciones pendientes y cuándo se revisó</td>
+</tr>
+</tbody></table>
+<p>Ejemplo, en <code>tonatiuh/agent/agente-0197a000000070008000000000000001/state</code>:</p>
+<pre tabindex="0"><code class="language-json">{&quot;v&quot;:2,&quot;sent&quot;:&quot;2026-12-02T18:00:00Z&quot;,&quot;cpu&quot;:12.5,&quot;ram&quot;:41,&quot;uptime_h&quot;:30.2,
+ &quot;disks&quot;:[{&quot;name&quot;:&quot;C:&quot;,&quot;pct&quot;:63,&quot;free_gb&quot;:180}],
+ &quot;services&quot;:[{&quot;name&quot;:&quot;sshd&quot;,&quot;active&quot;:true}],
+ &quot;os&quot;:{&quot;name&quot;:&quot;Windows 11 Pro&quot;,&quot;version&quot;:&quot;10.0.26100&quot;},
+ &quot;patches&quot;:{&quot;pending&quot;:2,&quot;reviewed&quot;:&quot;2026-12-02T06:00:00Z&quot;}}
+</code></pre>
+<p>Cada tema lleva su propia versión: un mensaje v2 en el tema v1, o al revés, se ignora.</p>
+<h2 id="agentes-de-antes-de-04-protocolo-v1">Agentes de antes de 0.4 (protocolo v1)</h2>
+<p>Los agentes escritos para 0.3 o antes publican el protocolo v1, con nombres en español, en <code>tonatiuh/agente/&lt;usuario&gt;/estado</code>. Tonatiuh lo sigue leyendo <strong>hasta 1.0</strong>, así que siguen funcionando; para algo nuevo, usa el v2 de arriba.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>v1</th>
+<th>v2</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tonatiuh/agente/&lt;usuario&gt;/estado</code></td>
+<td><code>tonatiuh/agent/&lt;usuario&gt;/state</code></td>
+</tr>
+<tr>
+<td><code>&quot;v&quot;:1</code></td>
+<td><code>&quot;v&quot;:2</code></td>
+</tr>
+<tr>
+<td><code>enviado</code></td>
+<td><code>sent</code></td>
+</tr>
+<tr>
+<td><code>encendido_h</code></td>
+<td><code>uptime_h</code></td>
+</tr>
+<tr>
+<td><code>discos[{nombre, pct, libre_gb}]</code></td>
+<td><code>disks[{name, pct, free_gb}]</code></td>
+</tr>
+<tr>
+<td><code>servicios[{nombre, activo}]</code></td>
+<td><code>services[{name, active}]</code></td>
+</tr>
+<tr>
+<td><code>so{nombre, version}</code></td>
+<td><code>os{name, version}</code></td>
+</tr>
+<tr>
+<td><code>parches{pendientes, revisado}</code></td>
+<td><code>patches{pending, reviewed}</code></td>
+</tr>
+</tbody></table>
+<p>Un mensaje v1, como referencia:</p>
+<pre tabindex="0"><code class="language-json">{&quot;v&quot;:1,&quot;enviado&quot;:&quot;2026-12-02T18:00:00Z&quot;,&quot;cpu&quot;:12.5,&quot;ram&quot;:41,&quot;encendido_h&quot;:30.2,
+ &quot;discos&quot;:[{&quot;nombre&quot;:&quot;C:&quot;,&quot;pct&quot;:63,&quot;libre_gb&quot;:180}],
+ &quot;servicios&quot;:[{&quot;nombre&quot;:&quot;sshd&quot;,&quot;activo&quot;:true}],
+ &quot;so&quot;:{&quot;nombre&quot;:&quot;Windows 11 Pro&quot;,&quot;version&quot;:&quot;10.0.26100&quot;},
+ &quot;parches&quot;:{&quot;pendientes&quot;:2,&quot;revisado&quot;:&quot;2026-12-02T06:00:00Z&quot;}}
+</code></pre>
+<h2 id="topes">Topes</h2>
+<ul>
+<li><strong>Tamaño:</strong> un mensaje de más de 16 KB, o que no se entiende, se tira y se cuenta. No cambia nada.</li>
+<li><strong>Ritmo:</strong> conviene publicar cada 60 s. Tonatiuh toma a lo más uno cada 30 s; los demás se tiran.</li>
+<li><strong>Silencio:</strong> sin noticias en 10 min, el equipo sale apagado, o caído si no se apaga a propósito.</li>
+<li><strong>Lo que el agente no dice no se sabe.</strong> Un campo ausente es «no se sabe», nunca un cero.</li>
+<li><strong>Un servicio vigilado inactivo</strong> pone al equipo en aviso.</li>
+</ul>
+<h2 id="un-agente-mínimo">Un agente mínimo</h2>
+<p>Este agente en <code>sh</code> sirve para Linux. Publica RAM y tiempo encendido cada minuto con <code>mosquitto_pub</code> (del paquete de clientes de mosquitto). Las direcciones son de ejemplo.</p>
+<p>Guarda el usuario y la contraseña en el archivo de opciones de <code>mosquitto_pub</code>, no en la línea de comandos, donde cualquiera los vería con <code>ps</code>. Va en <code>~/.config/mosquitto_pub</code>, con permisos 600:</p>
+<pre tabindex="0"><code class="language-text">-h tonatiuh.local
+-p 8883
+--cafile /etc/tonatiuh-agent/ca.crt
+-u agente-0197a000000070008000000000000001
+-P &lt;la contraseña que dio el alta&gt;
+</code></pre>
+<p>Y el agente, <code>/usr/local/bin/tonatiuh-agent</code>:</p>
+<pre tabindex="0"><code class="language-sh">#!/bin/sh
+# Agente mínimo de Tonatiuh: publica y nada más. Uso: tonatiuh-agent &lt;usuario&gt;
+set -eu
+usuario=$1
+while :; do
+	ram=$(awk &#39;/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2} END {if (t) printf &quot;%.0f&quot;, (t-a)*100/t}&#39; /proc/meminfo)
+	horas=$(awk &#39;{printf &quot;%.1f&quot;, $1/3600}&#39; /proc/uptime)
+	ahora=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	mosquitto_pub -q 0 -t &quot;tonatiuh/agent/$usuario/state&quot; \
+		-m &quot;{\&quot;v\&quot;:2,\&quot;sent\&quot;:\&quot;$ahora\&quot;,\&quot;ram\&quot;:$ram,\&quot;uptime_h\&quot;:$horas}&quot; || true
+	sleep 60
+done
+</code></pre>
+<p>Lo que conviene cuidar al escribir uno propio:</p>
+<ul>
+<li><strong>Mide y publica; no escuches.</strong> Si tu biblioteca MQTT se suscribe por defecto a algo, apágalo.</li>
+<li><strong>Comprueba el certificado</strong> con <code>ca.crt</code>. Nunca desactives la verificación de TLS.</li>
+<li><strong>No mandes lo que no sabes.</strong> Si no pudiste leer los discos, omite <code>disks</code>; no mandes <code>0</code>.</li>
+<li><strong>Si no se puede conectar, espera y reintenta.</strong> No guardes una cola de mensajes viejos: el retenido está apagado y un estado viejo no sirve.</li>
+</ul>
+<h2 id="el-formato-plano">El formato plano</h2>
+<p>Hay PCs que ya publican un JSON plano en su propio tema; las lee el conector <code>pc</code>, no el <code>agent</code>. Ese formato también se sigue leyendo:</p>
+<pre tabindex="0"><code class="language-json">{&quot;cpu&quot;: 7, &quot;ram&quot;: 20, &quot;disk_c&quot;: 63, &quot;disk_e&quot;: 10, &quot;uptime_h&quot;: 30.2, &quot;sshd&quot;: true}
+</code></pre>
+<p>También se leen los nombres de antes de 0.4 (<code>disco_c</code>, <code>disco_e</code>, <code>encendido_h</code>). Para un agente nuevo, usa el protocolo de arriba.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../agents.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

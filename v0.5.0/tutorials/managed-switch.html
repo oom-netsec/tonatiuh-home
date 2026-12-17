@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>A managed switch · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="index.html">Tutorials</a></li><li><a href="../devices/index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="a-managed-switch">A managed switch</h1>
+<p><em>Español: <a href="../es/tutorials/managed-switch.html">../es/tutorials/managed-switch.md</a></em></p>
+<p>A managed (or &quot;smart&quot;) switch knows what no other device does: which port each device is plugged into, how much traffic goes through each port, errors, and PoE. Most are read over <strong>SNMP</strong>.</p>
+<h2 id="1-find-your-switchs-guide">1. Find your switch&#39;s guide</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Your switch</th>
+<th>Guide</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Cisco Catalyst with IOS</td>
+<td><a href="../devices/cisco.html#ios-switches">IOS switches</a></td>
+</tr>
+<tr>
+<td>Cisco Small Business, CBS</td>
+<td><a href="../devices/cisco.html#small-business">Small Business</a></td>
+</tr>
+<tr>
+<td>TP-Link JetStream, Omada (standalone)</td>
+<td><a href="../devices/tp-link.html#jetstream">JetStream</a></td>
+</tr>
+<tr>
+<td>Netgear smart and managed</td>
+<td><a href="../devices/netgear.html#managed-switches">Managed switches</a></td>
+</tr>
+<tr>
+<td>Ubiquiti EdgeSwitch and standalone</td>
+<td><a href="../devices/ubiquiti.html#snmp">SNMP</a></td>
+</tr>
+<tr>
+<td>D-Link DGS</td>
+<td><a href="../devices/other.html#d-link">D-Link</a></td>
+</tr>
+<tr>
+<td>Zyxel GS, XGS</td>
+<td><a href="../devices/other.html#zyxel">Zyxel</a></td>
+</tr>
+<tr>
+<td>HPE Aruba</td>
+<td><a href="../devices/other.html#hpe-aruba">HPE Aruba</a></td>
+</tr>
+<tr>
+<td>TP-Link Easy Smart, Netgear Plus</td>
+<td><a href="../devices/tp-link.html#easy-smart">Easy Smart</a>, <a href="../devices/netgear.html#plus">Plus</a>: discovery only</td>
+</tr>
+</tbody></table>
+<h2 id="2-create-the-read-only-snmp-user">2. Create the read-only SNMP user</h2>
+<p>Do it on the switch, following your guide. In short (<a href="../devices/other.html#snmp-switches-the-common-setup">the common setup</a>):</p>
+<ol>
+<li>Turn on SNMP v3 with a read-only user, for example <code>tonatiuh-ro</code>, security level authPriv (SHA or SHA-256, and AES).</li>
+<li>Only if the switch has no v3: v2c with a read-only community. It travels in clear text.</li>
+<li>Allow SNMP only from Tonatiuh&#39;s address.</li>
+</ol>
+<h2 id="3-add-it-in-tonatiuh">3. Add it in Tonatiuh</h2>
+<ol>
+<li>In «Add device», search for your switch&#39;s brand or model and pick it.</li>
+<li>Press <strong>Set up the connection</strong>. Fill in the switch&#39;s address (for example <code>192.0.2.2</code>), the version (v3 or v2c) and the user&#39;s name and passwords (or the community).</li>
+<li>Press <strong>«Test connection»</strong>. If it fails with v3, check that authentication and privacy match what you set on the switch.</li>
+<li>Save.</li>
+</ol>
+<p><img src="../img/tutorials/en/managed-switch-ports.png" alt="The Switch screen with each port's link, speed and traffic"></p>
+<p>Within a minute the <strong>Switch</strong> screen shows each port: link, speed, traffic and errors, and which device is behind it. If the switch has PoE, the <strong>Power</strong> screen shows each port&#39;s PoE state. What a model leaves out (some publish no PoE, temperature or LLDP) is said on its page, never shown as zero.</p>
+<p>A switch does not know who is on Wi-Fi: for that, see <a href="aps-or-controller.html">access points or a Wi-Fi controller</a>.</p>
+<p>Next: <a href="aps-or-controller.html">access points or a Wi-Fi controller</a>.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/tutorials/managed-switch.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

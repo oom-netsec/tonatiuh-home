@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>TP-Link · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="tp-link">TP-Link</h1>
+<p><em>Español: <a href="../es/devices/tp-link.html">es/devices/tp-link.md</a></em></p>
+<p>TP-Link makes several families that Tonatiuh treats very differently: some it reads and some it can only see on the network. Tapo cameras have their own guide in <a href="cameras.html#tapo">cameras.md</a>.</p>
+<h2 id="archer">Archer</h2>
+<p>Archer routers, read by the <strong>tplink</strong> connector through the router&#39;s own web page. It reads only the connected clients. Only the Archer AXE75 (AXE5400) page is known.</p>
+<p><strong>Verified:</strong> not yet.</p>
+<h3 id="set-it-up">Set it up</h3>
+<p>The router has no read-only user, so the least-privilege option is the admin password, used only to read. Tonatiuh never changes a setting through it; it keeps the password encrypted in its store.</p>
+<ol>
+<li>Have the router&#39;s web password at hand.</li>
+<li>In «Add device», fill in its address and the admin password, then press «Test connection». The password is used only to read. Leave the user empty to use <code>admin</code>; the address looks like <code>http://192.0.2.7</code>.</li>
+</ol>
+<p>The router allows one admin session at a time. If you are signed in to its web page when Tonatiuh&#39;s turn comes, Tonatiuh skips that round and does not sign you out. It reads every 15 minutes.</p>
+<h3 id="what-you-see">What you see</h3>
+<ul>
+<li>Connected clients, by band, with their name and address</li>
+</ul>
+<h3 id="what-you-dont-see">What you don&#39;t see</h3>
+<ul>
+<li>Other Archer models: only the AXE75&#39;s web page is known</li>
+<li>It has no read-only user: the admin password is used, and only to read</li>
+<li>Each client&#39;s signal (this firmware does not report it)</li>
+<li>The router&#39;s WAN and its traffic: not read</li>
+<li>What happens between one reading and the next</li>
+</ul>
+<h2 id="jetstream">JetStream</h2>
+<p>JetStream and Omada switches used standalone (T…G, TL-SG2, TL-SG3, TL-SX, SG2, SG3). They are read by the generic <strong>snmp</strong> connector, with standard MIBs (IF-MIB, BRIDGE and Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).</p>
+<p><strong>Verified:</strong> not yet on a real TP-Link switch. The generic SNMP reading was checked in the lab against net-snmp with seeded switch tables, not TP-Link&#39;s firmware.</p>
+<h3 id="create-the-read-only-user">Create the read-only user</h3>
+<ol>
+<li>Turn on SNMP v3 with a read-only user (authPriv). In the web page, turn SNMP on and create a view that includes everything (<strong>SNMP View Config</strong>) in <strong>MAINTENANCE → SNMP → Global Config</strong>; then a group in <strong>MAINTENANCE → SNMP → SNMP v3 → SNMP Group</strong> with that view as <strong>Read View</strong>, no Write View and security level <strong>AuthPriv</strong>; then a user <code>tonatiuh-ro</code> in that group in <strong>SNMP v3 → SNMP User</strong> (per TP-Link docs for the «Configuring SNMP &amp; RMON» guide, T1500G to T2600G models). That guide lists only DES for privacy: on those models, create the v3 user with DES.</li>
+<li>Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never <code>public</code>.</li>
+<li>Allow it only from Tonatiuh&#39;s address: in <strong>SECURITY → Access Security → Access Control</strong>, choose <strong>IP-based</strong> and add Tonatiuh&#39;s address with mask 255.255.255.255 and access interface <strong>SNMP</strong> (per TP-Link docs for the «Configuring Access Security» guide, T1500G to T2600G models). Only the addresses you add can then reach the switch, so also add your own computer for <strong>HTTP</strong>/<strong>HTTPS</strong> before turning it on.</li>
+<li>In «Add device», fill in its address and the read-only user, then press «Test connection». If the switch&#39;s v3 user uses DES, set its v3 privacy to <strong>des</strong> there.</li>
+</ol>
+<p>Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts. Privacy is AES 128 unless you set <strong>des</strong> for that switch; Tonatiuh never falls back to DES on its own. DES is weak, but still better than v2c&#39;s clear text, and Tonatiuh says so on that device. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.</p>
+<h3 id="what-you-see-1">What you see</h3>
+<ul>
+<li>System: name, model, uptime and temperature if it publishes it</li>
+<li>Each port: link, speed, traffic and errors</li>
+<li>Which MAC is behind which port, and LLDP neighbours</li>
+<li>PoE per port, if the switch has it</li>
+</ul>
+<h3 id="what-you-dont-see-1">What you don&#39;t see</h3>
+<ul>
+<li>Which client is on Wi-Fi and its signal: a switch does not know</li>
+<li>What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)</li>
+<li>Adopted by an Omada controller: read it through the controller (see <a href="#omada">Omada</a>)</li>
+<li>PoE power per port: the standard MIB has only its state and class</li>
+</ul>
+<h2 id="omada">Omada</h2>
+<p>The Omada controller: the software controller, an OC hardware controller or a gateway with the controller built in. It is read by the <strong>omada</strong> connector through the controller&#39;s Open API, with client credentials.</p>
+<p><strong>Verified:</strong> on the vendor&#39;s software, for what the lab has: Omada Network Application 6.3.0.112 (in a VM), Tonatiuh 0.4. The connector read it over https with the fingerprint pinned, with an Open API client in the built-in Viewer role: the token and the site. Nothing was adopted there, so clients and devices are not verified yet, nor on real hardware.</p>
+<h3 id="create-the-read-only-access">Create the read-only access</h3>
+<ol>
+<li>In the controller, create an Open API credential with client credentials and the Viewer role. In <strong>Global View</strong>, go to <strong>Settings → Platform Integration → Open API</strong> and click <strong>Add New Credential</strong>: mode <strong>Client</strong>, role <strong>Viewer</strong>, and in <strong>Site Privileges</strong> only the sites you want Tonatiuh to read (per TP-Link docs for Omada Controller 6.4 and later).</li>
+<li>Write down the <strong>Client Secret</strong> right away: it is shown once, in the pop-up after the credential is created, and cannot be seen again. Then click <strong>View</strong> under <strong>Action</strong> for the credential to see the <strong>Client ID</strong> and the controller&#39;s <strong>Omada ID</strong> (per TP-Link docs for Omada Controller 6.4 and later). Keep the secret like a password.</li>
+<li>In «Add device», fill in its address (for example <code>https://192.0.2.10:8043</code>), the Omada ID, the Client ID and the Client Secret, leave the fingerprint empty and press «Test connection».</li>
+<li>The first «Test connection» reads nothing: it shows the fingerprint (SHA-256) of the certificate the controller presented. Check it against the controller&#39;s certificate in your browser, paste it in the fingerprint field and press «Test connection» again. From then on Tonatiuh only talks to a controller with that certificate; if the certificate changes, reading stops until you pin the new one.</li>
+</ol>
+<p>These steps follow TP-Link&#39;s docs for Omada Controller 6.4 and later; the lab ran Omada Network Application 6.3.0.112, so menu names may differ slightly on older versions.</p>
+<h3 id="what-you-will-see">What you will see</h3>
+<ul>
+<li>Clients, with their AP or port and signal</li>
+<li>APs, switches and gateways the controller manages</li>
+</ul>
+<h3 id="what-you-wont-see">What you won&#39;t see</h3>
+<ul>
+<li>The Viewer role still keeps one write: «statics», its own statistics view</li>
+<li>Nothing was adopted in the lab: clients, APs and switches are not verified on the vendor&#39;s software yet</li>
+</ul>
+<h3 id="what-the-lab-found">What the lab found</h3>
+<p>On Omada Network Application 6.3.0.112, in a VM: an Open API client with the built-in Viewer role got a token, and the site and client lists answered; creating a site was refused (no permission); a wrong secret was refused. The lab had no devices to adopt, so access points, switches and their clients could not be shown. TP-Link&#39;s Viewer role keeps one write, its own statistics display (<code>statics</code>); there is no narrower built-in role.</p>
+<h2 id="easy-smart">Easy Smart</h2>
+<p>Easy Smart switches (TL-SG1…E, TL-SG1…PE). Tonatiuh only sees them through <strong>discovery</strong>.</p>
+<p>They have no SNMP, and their configuration utility is not an interface Tonatiuh can read, so there is no read-only way in.</p>
+<h3 id="set-it-up-1">Set it up</h3>
+<ol>
+<li>Nothing to set up: connect it to your network and Tonatiuh finds it.</li>
+</ol>
+<h3 id="what-you-see-2">What you see</h3>
+<ul>
+<li>It shows up in «On your network»: address, MAC, maker and its name if it announces one</li>
+<li>Whether it answers, and since when</li>
+</ul>
+<h3 id="what-you-dont-see-2">What you don&#39;t see</h3>
+<ul>
+<li>Its ports and traffic: it has no SNMP and its utility is not an interface Tonatiuh can read</li>
+<li>Discovery only looks at the subnet of the default route (up to 1024 addresses)</li>
+</ul>
+<h2 id="deco">Deco</h2>
+<p>Deco mesh units. Tonatiuh only sees them through <strong>discovery</strong>.</p>
+<p>Deco is managed only from TP-Link&#39;s cloud app; it has no local interface Tonatiuh can read.</p>
+<h3 id="set-it-up-2">Set it up</h3>
+<ol>
+<li>Nothing to set up: connect it to your network and Tonatiuh finds it.</li>
+</ol>
+<h3 id="what-you-see-3">What you see</h3>
+<ul>
+<li>It shows up in «On your network»: address, MAC, maker and its name if it announces one</li>
+<li>Whether it answers, and since when</li>
+</ul>
+<h3 id="what-you-dont-see-3">What you don&#39;t see</h3>
+<ul>
+<li>Its clients, ports and traffic: it only has a cloud app, no local interface Tonatiuh can read</li>
+</ul>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your model works (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the brand, model and firmware version, and what Tonatiuh showed. Never paste IP addresses, MAC addresses, serial numbers or passwords.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/tp-link.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

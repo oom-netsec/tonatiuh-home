@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>A camera · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="index.html">Tutorials</a></li><li><a href="../devices/index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="a-camera">A camera</h1>
+<p><em>Español: <a href="../es/tutorials/camera.html">../es/tutorials/camera.md</a></em></p>
+<p>Tonatiuh shows your cameras&#39; live video under <strong>Cameras</strong>. It only watches: it never moves a camera, changes its settings or creates users on it (<a href="../devices/cameras.html">what it never does</a>).</p>
+<h2 id="1-find-your-cameras-guide">1. Find your camera&#39;s guide</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Your camera</th>
+<th>Guide</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TP-Link Tapo</td>
+<td><a href="../devices/cameras.html#tapo">Tapo</a></td>
+</tr>
+<tr>
+<td>Dahua DVR or NVR</td>
+<td><a href="../devices/cameras.html#dahua">Dahua</a></td>
+</tr>
+<tr>
+<td>Hikvision</td>
+<td><a href="../devices/cameras.html#hikvision">Hikvision</a></td>
+</tr>
+<tr>
+<td>Any ONVIF camera</td>
+<td><a href="../devices/cameras.html#onvif">ONVIF</a></td>
+</tr>
+<tr>
+<td>Anything with an RTSP address</td>
+<td><a href="../devices/cameras.html#rtsp">RTSP</a></td>
+</tr>
+</tbody></table>
+<p>ONVIF cameras are often found on their own: discovery proposes them, and you still decide whether to add them.</p>
+<h2 id="2-create-a-viewing-user-on-the-camera">2. Create a viewing user on the camera</h2>
+<p>Follow your guide. The idea is always the same: a user that can watch live video and nothing else (a Tapo camera account, a Dahua live-view user, a Hikvision ONVIF &quot;Media user&quot;).</p>
+<h2 id="3-add-it-in-tonatiuh">3. Add it in Tonatiuh</h2>
+<p>Cameras are added one by one, as devices.</p>
+<ol>
+<li>In <strong>Devices</strong>, press «Add device», search for your camera&#39;s brand (or <code>ONVIF</code>, <code>RTSP</code>) and open its entry. The finder has no address field for cameras: its entry says they are added as devices and offers <strong>«Add the camera»</strong>.</li>
+<li><strong>«Add the camera»</strong> opens <strong>«Add device»</strong> with the type already set to Camera, the video kind chosen (ONVIF, RTSP, Tapo or Dahua) and the brand in Model. Go through its steps:<ul>
+<li><strong>«What showed up»</strong>: the camera&#39;s MAC, if you know it (optional).</li>
+<li><strong>«What it is»</strong>: a name and the video kind. You can try the camera there with <strong>«Test before adding»</strong>: type <strong>«Camera IP»</strong> (for example <code>192.0.2.20</code>), <strong>«User»</strong> and <strong>«Password»</strong> with the viewing user from step 2 and press <strong>«Test»</strong>; it reads the camera once, for every video kind (ONVIF, RTSP, Tapo and Dahua). That user and password are only for the test and are not saved.</li>
+<li><strong>«Where it is»</strong>, <strong>«How it&#39;s monitored»</strong> and <strong>«Review»</strong>, then save.</li>
+</ul>
+</li>
+<li>Open the new camera&#39;s page. Next to <strong>«Video»</strong> it says «password missing»: press <strong>«Set it»</strong> and type the viewing user from step 2 in <strong>«User»</strong> and <strong>«Password»</strong>. Without this step the camera has no video.</li>
+</ol>
+<p><img src="../img/tutorials/en/camera-cameras.png" alt="The Cameras screen with the demo cameras"></p>
+<p>The camera now shows under <strong>Cameras</strong>, with its place in the house and whether it&#39;s online. Video stays off until you tap it or press <strong>Turn them all on</strong>.</p>
+<p>None of the camera entries is verified on a real camera yet; if yours works, a «Device report» helps (<a href="../devices/cameras.html#report-your-model">how</a>).</p>
+<p>Next: <a href="pc-agent.html">a PC with the agent</a>.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/tutorials/camera.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

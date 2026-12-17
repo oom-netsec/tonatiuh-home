@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>OPNsense firewalls · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="opnsense-firewalls">OPNsense firewalls</h1>
+<p><em>Español: <a href="../es/devices/opnsense.html">es/devices/opnsense.md</a></em></p>
+<h2 id="opnsense">OPNsense</h2>
+<p>OPNsense firewalls. They are read by the <strong>opnsense</strong> connector over OPNsense&#39;s REST API, with an API key that belongs to a user with only two privileges.</p>
+<p><strong>Verified:</strong> on the vendor&#39;s software: OPNsense 26.7 (nano image, in a VM), Tonatiuh 0.4. The connector read it live in the lab with the key&#39;s two privileges below. Not yet on real hardware.</p>
+<h3 id="create-the-read-only-user">Create the read-only user</h3>
+<p>OPNsense has no &quot;read only&quot; switch: its privileges are per page and API path. The least-privilege setup is a user with only the two privileges below.</p>
+<ol>
+<li>Create a user with only the privileges this guide lists, and an API key for it. In <strong>System → Access → Users</strong>, add a user <code>tonatiuh-ro</code>. Tick the option to generate a scrambled password (nobody needs to sign in to the web page with it), and give it no group (menu path not yet confirmed against a specific firmware).</li>
+<li>In the user&#39;s <strong>Privileges</strong>, add only these two:<ul>
+<li><strong>Status: Interfaces</strong> (<code>page-status-interfaces</code>): the interfaces and their state;</li>
+<li>the <strong>Dnsmasq</strong> DNS/DHCP privilege (<code>page-services-dnsforwarder</code>): the DHCP leases.</li>
+</ul>
+</li>
+<li>Save, then in the same user, under <strong>API keys</strong>, create a key. OPNsense downloads a small file with the key and its secret; keep it like a password and delete the file once Tonatiuh has them (menu path not yet confirmed against a specific firmware).</li>
+<li>In «Add device», fill in its address and the read-only user (the key and its secret), then press «Test connection». Over https, with the fingerprint pinned it reads; without it, it reads nothing and «Test connection» shows the certificate fingerprint it saw so you can pin it.</li>
+</ol>
+<p><strong>Know this before you do it:</strong> there is no lease-only privilege. The Dnsmasq one is the only privilege that covers the DHCP leases, and it also lets that key change Dnsmasq&#39;s settings. Tonatiuh only reads with it, but whoever holds the key could change Dnsmasq. Everything else is refused to this key.</p>
+<h3 id="what-you-will-see">What you will see</h3>
+<ul>
+<li>DHCP leases (Dnsmasq)</li>
+<li>Interfaces (LAN and WAN) with their state and speed (from «media»)</li>
+<li>The WAN</li>
+</ul>
+<h3 id="what-you-wont-see">What you won&#39;t see</h3>
+<ul>
+<li>There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq</li>
+<li>Gateways: gateway state is not read with these privileges (OPNsense answers 403; it needs another privilege the connector does not ask for)</li>
+<li>Traffic rates: the interface statistics also answer 403, so rates stay unknown</li>
+</ul>
+<h3 id="what-the-lab-found">What the lab found</h3>
+<p>On OPNsense 26.7 (the official nano image) in a VM, an API key whose user had only «Status: Interfaces» and the Dnsmasq privilege read the interface overview and the DHCP lease of a simulated client (<code>dnsmasq/leases/search</code>). A firewall write and a read of the system information were refused (403), and a wrong secret was refused (401). The lab handed out addresses with Dnsmasq; leases from another DHCP server on OPNsense were not checked.</p>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your model works (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the OPNsense version and hardware, and what Tonatiuh showed. Never paste IP addresses, MAC addresses, serial numbers, API keys or passwords.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/opnsense.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

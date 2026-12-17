@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Other devices · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="other-devices">Other devices</h1>
+<p><em>Español: <a href="../es/devices/other.html">../es/devices/other.md</a></em></p>
+<p>Switches read over SNMP, modems with UPnP, devices that send syslog, cloud-only mesh Wi-Fi, and everything else on your network.</p>
+<h2 id="snmp-switches-the-common-setup">SNMP switches: the common setup</h2>
+<p>D-Link, Zyxel and HPE Aruba switches are read with the <strong>snmp</strong> connector. It reads standard tables: ports (IF-MIB), which MAC is behind which port (BRIDGE and Q-BRIDGE), neighbours (LLDP), PoE (POWER-ETHERNET) and sensors (ENTITY-SENSOR). It never writes. Up to 8 SNMP devices.</p>
+<p><strong>Create the read-only access.</strong> Menu names change between models; look for <strong>SNMP</strong> in the switch&#39;s web page (menu path not yet confirmed against a specific firmware).</p>
+<ol>
+<li>Turn on <strong>SNMP v3</strong> and create a user, for example <code>tonatiuh-ro</code>, with security level <strong>authPriv</strong>:<ul>
+<li>authentication <strong>SHA</strong> or <strong>SHA-256</strong> (Tonatiuh tries both and keeps the one that answers), with <code>&lt;a long random password&gt;</code>;</li>
+<li>privacy <strong>AES</strong> (or <strong>DES</strong> only if the switch offers no AES; then set <strong>des</strong> for it in «Add device»), with another <code>&lt;a long random password&gt;</code>;</li>
+<li>access <strong>read-only</strong> (a read view, no write view).</li>
+</ul>
+</li>
+<li>Only if the switch has no v3: use <strong>v2c</strong> with a read-only community (<code>&lt;a long random community&gt;</code>, never <code>public</code>). It travels in clear text, and Tonatiuh marks that switch with that warning.</li>
+<li>Allow SNMP only from Tonatiuh&#39;s address (often called trusted hosts or an access list) (menu path not yet confirmed against a specific firmware).</li>
+<li>In «Add device», fill in its address and the read-only user, then press «Test connection».</li>
+</ol>
+<p>Its data shows on the <strong>Switch</strong> and <strong>Power</strong> screens, like any other switch.</p>
+<p><strong>Lab finding.</strong> SNMP was proven against net-snmp&#39;s <code>snmpd</code> with seeded switch tables, not a vendor&#39;s switch: all those tables answered over v2c, and system and port tables over v3 (SHA-256, AES); a wrong community or key got nothing, and writes (<code>snmpset</code>) were refused. So the setup above is checked, but no D-Link, Zyxel or Aruba model is verified yet.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>What you see</th>
+<th>What you don&#39;t</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>System: name, model, uptime and temperature if it publishes it</td>
+<td>Which client is on Wi-Fi and its signal: a switch does not know</td>
+</tr>
+<tr>
+<td>Each port: link, speed, traffic and errors</td>
+<td>What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)</td>
+</tr>
+<tr>
+<td>Which MAC is behind which port, and LLDP neighbours</td>
+<td>PoE power per port: only its state and class</td>
+</tr>
+<tr>
+<td>PoE per port, if the switch has it</td>
+<td></td>
+</tr>
+</tbody></table>
+<h2 id="d-link">D-Link</h2>
+<p>D-Link <strong>DGS</strong> smart and managed switches (DGS-…), with the <strong>snmp</strong> connector. Follow <a href="#snmp-switches-the-common-setup">the common setup</a>. Some smart models offer only v2c (not yet confirmed); then use a read-only community and limit it to Tonatiuh&#39;s address.</p>
+<p><strong>Verified:</strong> not yet.</p>
+<h2 id="zyxel">Zyxel</h2>
+<p>Zyxel <strong>GS and XGS</strong> smart and managed switches (GS1…, GS2…, XGS…, XS…), with the <strong>snmp</strong> connector. Follow <a href="#snmp-switches-the-common-setup">the common setup</a>.</p>
+<p><strong>Verified:</strong> not yet.</p>
+<h2 id="hpe-aruba">HPE Aruba</h2>
+<p><strong>Aruba Instant On, ProCurve and CX</strong> switches, with the <strong>snmp</strong> connector. Follow <a href="#snmp-switches-the-common-setup">the common setup</a>. If your switch is managed only from a cloud app and its local page has no SNMP settings, Tonatiuh can only see it through discovery (<a href="#anything-else">Anything else</a>) (not yet confirmed).</p>
+<p><strong>Verified:</strong> not yet.</p>
+<h2 id="upnp">UPnP</h2>
+<p>Modems and routers with <strong>UPnP IGD</strong> (Internet Gateway Device), with the <strong>upnp</strong> connector. It reads the WAN&#39;s state and total traffic, every minute at most.</p>
+<p><strong>Verified:</strong> on hardware, a home modem, with Tonatiuh 0.2.</p>
+<p>UPnP&#39;s status questions need no user, so there is no read-only user to create.</p>
+<ol>
+<li>Make sure UPnP is on in the modem.</li>
+<li>In «Add device», fill in the modem&#39;s address (for example <code>192.0.2.1</code>), then press «Test connection».</li>
+</ol>
+<p>UPnP also lets programs on your network open ports on the modem. Tonatiuh never asks for that, it only reads. If you prefer UPnP off, Tonatiuh cannot read the modem this way.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>What you see</th>
+<th>What you don&#39;t</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>WAN state and traffic</td>
+<td>Connected devices: UPnP does not list them</td>
+</tr>
+<tr>
+<td></td>
+<td>Each device&#39;s usage: only the modem&#39;s total</td>
+</tr>
+</tbody></table>
+<h2 id="syslog">Syslog</h2>
+<p>Any device that can send its log over <strong>syslog (UDP)</strong>, received by the <strong>syslog</strong> connector. Nothing connects to the device: it sends, Tonatiuh listens.</p>
+<p><strong>Verified:</strong> not yet.</p>
+<ol>
+<li>Make sure the device is in Tonatiuh&#39;s inventory (approved). What devices not in the inventory send is dropped.</li>
+<li>In the device&#39;s settings, point its syslog at Tonatiuh&#39;s address, UDP port <strong>5514</strong> (the installer&#39;s default; it changes if you installed with <code>--syslog-port</code>).</li>
+<li>In Tonatiuh, its «Add device» entry offers <strong>«Go to its device»</strong>: open the device under <strong>Devices</strong> and mark it <strong>«Sends syslog»</strong>.</li>
+</ol>
+<table tabindex="0">
+<thead>
+<tr>
+<th>What you see</th>
+<th>What you don&#39;t</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Their log messages, as they arrive</td>
+<td>What they do not send</td>
+</tr>
+</tbody></table>
+<h2 id="cloud-mesh">Cloud mesh</h2>
+<p><strong>Amazon eero</strong> and <strong>Google Wifi / Nest Wifi</strong>. These systems are managed only from their cloud app: they have no local interface Tonatiuh can read. They are seen by <strong>discovery only</strong>, like <a href="#anything-else">anything else</a>.</p>
+<p><strong>Verified:</strong> not yet.</p>
+<p>Nothing to set up: connect it to your network and Tonatiuh finds it.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>What you see</th>
+<th>What you don&#39;t</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>It shows up in &quot;On your network&quot;: address, MAC, maker and its name if it announces one</td>
+<td>Its clients, ports and traffic: it only has a cloud app, no local interface Tonatiuh can read</td>
+</tr>
+<tr>
+<td>Whether it answers, and since when</td>
+<td></td>
+</tr>
+</tbody></table>
+<h2 id="anything-else">Anything else</h2>
+<p>Every device on your network, even with no integration at all, is seen by <strong>discovery</strong>: it listens and asks with ARP, mDNS, SSDP and WS-Discovery. What it finds shows up under <strong>Devices → On your network</strong> and goes to <strong>Pending</strong>; it joins the inventory only when you approve it.</p>
+<p><strong>Verified:</strong> on hardware, a home network (ARP, mDNS, SSDP and WS-Discovery), with Tonatiuh 0.2.</p>
+<p>Discovery only scans the subnet of the server&#39;s default route, up to 1024 addresses. It does not see other subnets or VLANs, nor devices that neither answer ARP nor announce themselves.</p>
+<ol>
+<li>Nothing to set up: connect it to your network and Tonatiuh finds it.</li>
+<li>If your model is not listed in «Add device», send a «Device report» (below).</li>
+</ol>
+<table tabindex="0">
+<thead>
+<tr>
+<th>What you see</th>
+<th>What you don&#39;t</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>It shows up in &quot;On your network&quot;: address, MAC, maker and its name if it announces one</td>
+<td>Its ports, clients and traffic: without a connector Tonatiuh only sees what the network shows</td>
+</tr>
+<tr>
+<td>Whether it answers, and since when</td>
+<td></td>
+</tr>
+</tbody></table>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your device works (or doesn&#39;t), or it is not listed, tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the brand, model and firmware version and what Tonatiuh showed. <strong>Never paste IP addresses, MACs, serial numbers, passwords or SNMP communities.</strong></p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/other.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

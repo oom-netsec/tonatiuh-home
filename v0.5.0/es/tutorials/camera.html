@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Una cámara · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="index.html">Tutoriales</a></li><li><a href="../devices/index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="una-cámara">Una cámara</h1>
+<p><em>English: <a href="../../tutorials/camera.html">../../tutorials/camera.md</a></em></p>
+<p>Tonatiuh muestra el video en vivo de tus cámaras en <strong>Cámaras</strong>. Solo mira: nunca mueve una cámara, ni le cambia ajustes, ni le crea usuarios (<a href="../devices/cameras.html">lo que nunca hace</a>).</p>
+<h2 id="1-encuentra-la-guía-de-tu-cámara">1. Encuentra la guía de tu cámara</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Tu cámara</th>
+<th>Guía</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TP-Link Tapo</td>
+<td><a href="../devices/cameras.html#tapo">Tapo</a></td>
+</tr>
+<tr>
+<td>DVR o NVR Dahua</td>
+<td><a href="../devices/cameras.html#dahua">Dahua</a></td>
+</tr>
+<tr>
+<td>Hikvision</td>
+<td><a href="../devices/cameras.html#hikvision">Hikvision</a></td>
+</tr>
+<tr>
+<td>Cualquier cámara ONVIF</td>
+<td><a href="../devices/cameras.html#onvif">ONVIF</a></td>
+</tr>
+<tr>
+<td>Cualquiera con dirección RTSP</td>
+<td><a href="../devices/cameras.html#rtsp">RTSP</a></td>
+</tr>
+</tbody></table>
+<p>Las cámaras ONVIF muchas veces aparecen solas: el descubrimiento las propone, y tú decides si las agregas.</p>
+<h2 id="2-crea-un-usuario-para-ver-en-la-cámara">2. Crea un usuario para ver en la cámara</h2>
+<p>Sigue tu guía. La idea siempre es la misma: un usuario que pueda ver el video en vivo y nada más (una cuenta de cámara Tapo, un usuario Dahua con vista en vivo, un usuario ONVIF «Media user» en Hikvision).</p>
+<h2 id="3-agrégala-en-tonatiuh">3. Agrégala en Tonatiuh</h2>
+<p>Las cámaras se agregan una por una, como equipos.</p>
+<ol>
+<li>En <strong>Equipos</strong>, presiona «Agregar aparato», busca la marca de tu cámara (o <code>ONVIF</code>, <code>RTSP</code>) y abre su ficha. El buscador no tiene un campo de dirección para cámaras: su ficha dice que se agregan como equipos y ofrece <strong>«Agregar la cámara»</strong>.</li>
+<li><strong>«Agregar la cámara»</strong> abre <strong>«Dar de alta»</strong> con el tipo ya puesto en Cámara, el tipo de video elegido (ONVIF, RTSP, Tapo o Dahua) y la marca en Modelo. Sigue sus pasos:<ul>
+<li><strong>«Qué apareció»</strong>: la MAC de la cámara, si la sabes (opcional).</li>
+<li><strong>«Quién es»</strong>: un nombre y el tipo de video. Ahí puedes probar la cámara con <strong>«Probar antes de dar de alta»</strong>: escribe <strong>«IP de la cámara»</strong> (por ejemplo <code>192.0.2.20</code>), <strong>«Usuario»</strong> y <strong>«Contraseña»</strong> con el usuario de solo ver del paso 2 y presiona <strong>«Probar»</strong>; lee la cámara una vez, en todos los tipos de video (ONVIF, RTSP, Tapo y Dahua). Ese usuario y esa contraseña son solo para la prueba y no se guardan.</li>
+<li><strong>«Dónde está»</strong>, <strong>«Cómo se vigila»</strong> y <strong>«Revisar»</strong>, y guarda.</li>
+</ul>
+</li>
+<li>Abre la ficha de la cámara nueva. Junto a <strong>«Video»</strong> dice «falta contraseña»: presiona <strong>«Poner»</strong> y escribe el usuario de solo ver del paso 2 en <strong>«Usuario»</strong> y <strong>«Contraseña»</strong>. Sin este paso la cámara no tiene video.</li>
+</ol>
+<p><img src="../../img/tutorials/es/camera-cameras.png" alt="La pantalla Cámaras con las cámaras de demostración"></p>
+<p>La cámara ya aparece en <strong>Cámaras</strong>, con su lugar en la casa y si está en línea. El video está apagado hasta que la tocas o presionas <strong>Encender todas</strong>.</p>
+<p>Ninguna cámara del catálogo está verificada todavía con una cámara real; si la tuya funciona, un «Reporte de equipo» ayuda (<a href="../devices/cameras.html#reporta-tu-modelo">cómo</a>).</p>
+<p>Sigue: <a href="pc-agent.html">una PC con el agente</a>.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../tutorials/camera.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

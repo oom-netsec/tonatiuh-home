@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Otros equipos · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="../tutorials/index.html">Tutoriales</a></li><li><a href="index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="otros-equipos">Otros equipos</h1>
+<p><em>English: <a href="../../devices/other.html">../../devices/other.md</a></em></p>
+<p>Switches que se leen por SNMP, módems con UPnP, equipos que mandan syslog, Wi-Fi en malla que solo se maneja en la nube, y todo lo demás de tu red.</p>
+<p><a id="snmp-switches-the-common-setup"></a></p>
+<h2 id="switches-snmp-la-configuración-común">Switches SNMP: la configuración común</h2>
+<p>Los switches D-Link, Zyxel y HPE Aruba se leen con el conector <strong>snmp</strong>. Lee tablas estándar: puertos (IF-MIB), qué MAC está detrás de cada puerto (BRIDGE y Q-BRIDGE), vecinos (LLDP), PoE (POWER-ETHERNET) y sensores (ENTITY-SENSOR). Nunca escribe. Hasta 8 equipos SNMP.</p>
+<p><strong>Crea el acceso de solo lectura.</strong> Los nombres de los menús cambian entre modelos; busca <strong>SNMP</strong> en la página web del switch (ruta de menú todavía sin confirmar en un firmware concreto).</p>
+<ol>
+<li>Activa <strong>SNMP v3</strong> y crea un usuario, por ejemplo <code>tonatiuh-ro</code>, con nivel de seguridad <strong>authPriv</strong>:<ul>
+<li>autenticación <strong>SHA</strong> o <strong>SHA-256</strong> (Tonatiuh prueba las dos y se queda con la que responde), con <code>&lt;una contraseña larga y aleatoria&gt;</code>;</li>
+<li>privacidad <strong>AES</strong> (o <strong>DES</strong> solo si el switch no ofrece AES; entonces pon <strong>des</strong> para él en «Agregar aparato»), con otra <code>&lt;una contraseña larga y aleatoria&gt;</code>;</li>
+<li>acceso de <strong>solo lectura</strong> (una vista de lectura, sin vista de escritura).</li>
+</ul>
+</li>
+<li>Solo si el switch no tiene v3: usa <strong>v2c</strong> con una comunidad de solo lectura (<code>&lt;una comunidad larga y aleatoria&gt;</code>, nunca <code>public</code>). Viaja en texto claro, y Tonatiuh marca ese switch con ese aviso.</li>
+<li>Permite SNMP solo desde la dirección de Tonatiuh (suele llamarse equipos de confianza o lista de acceso) (ruta de menú todavía sin confirmar en un firmware concreto).</li>
+<li>En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».</li>
+</ol>
+<p>Sus datos aparecen en las pantallas de <strong>Switch</strong> y <strong>Energía</strong>, como cualquier otro switch.</p>
+<p><strong>Lo que mostró el laboratorio.</strong> SNMP se probó contra <code>snmpd</code> de net-snmp con tablas de switch sembradas, no con un switch de un fabricante: todas esas tablas respondieron por v2c, y las de sistema y puertos por v3 (SHA-256, AES); una comunidad o clave equivocada no obtuvo nada, y las escrituras (<code>snmpset</code>) se rechazaron. La configuración de arriba está revisada, pero ningún modelo D-Link, Zyxel o Aruba está verificado todavía.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Lo que verás</th>
+<th>Lo que no</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica</td>
+<td>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe</td>
+</tr>
+<tr>
+<td>Cada puerto: enlace, velocidad, tráfico y errores</td>
+<td>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)</td>
+</tr>
+<tr>
+<td>Qué MAC está detrás de cada puerto, y los vecinos LLDP</td>
+<td>La potencia PoE por puerto: solo su estado y su clase</td>
+</tr>
+<tr>
+<td>PoE por puerto, si el switch lo tiene</td>
+<td></td>
+</tr>
+</tbody></table>
+<p><a id="d-link"></a></p>
+<h2 id="d-link">D-Link</h2>
+<p>Switches inteligentes y administrables D-Link <strong>DGS</strong> (DGS-…), con el conector <strong>snmp</strong>. Sigue <a href="#snmp-switches-the-common-setup">la configuración común</a>. Algunos modelos inteligentes solo ofrecen v2c (todavía sin confirmar); entonces usa una comunidad de solo lectura y limítala a la dirección de Tonatiuh.</p>
+<p><strong>Verificado:</strong> todavía no.</p>
+<p><a id="zyxel"></a></p>
+<h2 id="zyxel">Zyxel</h2>
+<p>Switches inteligentes y administrables Zyxel <strong>GS y XGS</strong> (GS1…, GS2…, XGS…, XS…), con el conector <strong>snmp</strong>. Sigue <a href="#snmp-switches-the-common-setup">la configuración común</a>.</p>
+<p><strong>Verificado:</strong> todavía no.</p>
+<p><a id="hpe-aruba"></a></p>
+<h2 id="hpe-aruba">HPE Aruba</h2>
+<p>Switches <strong>Aruba Instant On, ProCurve y CX</strong>, con el conector <strong>snmp</strong>. Sigue <a href="#snmp-switches-the-common-setup">la configuración común</a>. Si tu switch se maneja solo desde una app en la nube y su página local no tiene ajustes de SNMP, Tonatiuh solo lo ve por descubrimiento (<a href="#anything-else">Todo lo demás</a>) (todavía sin confirmar).</p>
+<p><strong>Verificado:</strong> todavía no.</p>
+<p><a id="upnp"></a></p>
+<h2 id="upnp">UPnP</h2>
+<p>Módems y routers con <strong>UPnP IGD</strong> (Internet Gateway Device), con el conector <strong>upnp</strong>. Lee el estado de la WAN y su tráfico total, a lo más cada minuto.</p>
+<p><strong>Verificado:</strong> en el equipo, un módem de casa, con Tonatiuh 0.2.</p>
+<p>Las preguntas de estado de UPnP no piden usuario, así que no hay usuario de solo lectura que crear.</p>
+<ol>
+<li>Asegúrate de que UPnP esté activo en el módem.</li>
+<li>En «Agregar aparato», escribe la dirección del módem (por ejemplo <code>192.0.2.1</code>) y presiona «Probar conexión».</li>
+</ol>
+<p>UPnP también deja que los programas de tu red abran puertos en el módem. Tonatiuh nunca pide eso, solo lee. Si prefieres UPnP apagado, Tonatiuh no puede leer el módem por esta vía.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Lo que verás</th>
+<th>Lo que no</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Estado y tráfico de la WAN</td>
+<td>Los equipos conectados: UPnP no los lista</td>
+</tr>
+<tr>
+<td></td>
+<td>El consumo de cada equipo: solo el total del módem</td>
+</tr>
+</tbody></table>
+<p><a id="syslog"></a></p>
+<h2 id="syslog">Syslog</h2>
+<p>Cualquier equipo que pueda mandar su registro por <strong>syslog (UDP)</strong>, recibido por el conector <strong>syslog</strong>. Nada se conecta al equipo: él manda, Tonatiuh escucha.</p>
+<p><strong>Verificado:</strong> todavía no.</p>
+<ol>
+<li>Asegúrate de que el equipo esté en el inventario de Tonatiuh (aprobado). Lo que mandan los equipos fuera del inventario se descarta.</li>
+<li>En los ajustes del equipo, apunta su syslog a la dirección de Tonatiuh, puerto UDP <strong>5514</strong> (el del instalador; cambia si instalaste con <code>--syslog-port</code>).</li>
+<li>En Tonatiuh, su ficha de «Agregar aparato» ofrece <strong>«Ir a su equipo»</strong>: abre el equipo en <strong>Equipos</strong> y márcalo <strong>«Manda syslog»</strong>.</li>
+</ol>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Lo que verás</th>
+<th>Lo que no</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Sus mensajes de registro, conforme llegan</td>
+<td>Lo que no mandan</td>
+</tr>
+</tbody></table>
+<p><a id="cloud-mesh"></a></p>
+<h2 id="malla-en-la-nube">Malla en la nube</h2>
+<p><strong>Amazon eero</strong> y <strong>Google Wifi / Nest Wifi</strong>. Estos sistemas se manejan solo desde su app en la nube: no tienen una interfaz local que Tonatiuh pueda leer. Se ven <strong>solo por descubrimiento</strong>, como <a href="#anything-else">todo lo demás</a>.</p>
+<p><strong>Verificado:</strong> todavía no.</p>
+<p>Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Lo que verás</th>
+<th>Lo que no</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia</td>
+<td>Sus clientes, puertos y tráfico: solo tiene app en la nube, sin interfaz local que Tonatiuh pueda leer</td>
+</tr>
+<tr>
+<td>Si responde, y desde cuándo</td>
+<td></td>
+</tr>
+</tbody></table>
+<p><a id="anything-else"></a></p>
+<h2 id="todo-lo-demás">Todo lo demás</h2>
+<p>Todo equipo de tu red, aunque no tenga ninguna integración, lo ve el <strong>descubrimiento</strong>: escucha y pregunta con ARP, mDNS, SSDP y WS-Discovery. Lo que encuentra aparece en <strong>Equipos → En tu red</strong> y pasa a <strong>Por aprobar</strong>; entra al inventario solo cuando lo apruebas.</p>
+<p><strong>Verificado:</strong> en el equipo, una red de casa (ARP, mDNS, SSDP y WS-Discovery), con Tonatiuh 0.2.</p>
+<p>El descubrimiento solo recorre la subred de la ruta por omisión del servidor, hasta 1024 direcciones. No ve otras subredes ni VLAN, ni los equipos que ni responden ARP ni se anuncian.</p>
+<ol>
+<li>Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra.</li>
+<li>Si tu modelo no está en «Agregar aparato», manda un «Reporte de equipo» (abajo).</li>
+</ol>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Lo que verás</th>
+<th>Lo que no</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia</td>
+<td>Sus puertos, clientes y tráfico: sin conector Tonatiuh solo ve lo que muestra la red</td>
+</tr>
+<tr>
+<td>Si responde, y desde cuándo</td>
+<td></td>
+</tr>
+</tbody></table>
+<h2 id="reporta-tu-modelo">Reporta tu modelo</h2>
+<p>Si tu equipo funciona (o no), o no está en la lista, cuéntanos con el formulario <strong>«Reporte de equipo»</strong> en GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Di la marca, el modelo, la versión del firmware y lo que mostró Tonatiuh. <strong>Nunca pegues direcciones IP, MAC, números de serie, contraseñas ni comunidades SNMP.</strong></p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../devices/other.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Tu router o módem · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="index.html">Tutoriales</a></li><li><a href="../devices/index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="tu-router-o-módem">Tu router o módem</h1>
+<p><em>English: <a href="../../tutorials/your-router.html">../../tutorials/your-router.md</a></em></p>
+<p>El router es por donde entra internet. Aun sin agregar nada, Tonatiuh mide si hay internet y de quién fue la falla cuando se cae (<strong>Operación → Salud</strong> y <strong>Proveedor</strong>). Agregar el router suma lo que solo él sabe: según el modelo, quién está conectado, y el estado y el tráfico de la WAN.</p>
+<h2 id="1-encuentra-la-guía-de-tu-router">1. Encuentra la guía de tu router</h2>
+<p>En «Agregar aparato», busca su marca o modelo. La entrada enlaza a su guía:</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Tu router</th>
+<th>Guía</th>
+<th>En la 0.4</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Cualquier módem con UPnP</td>
+<td><a href="../devices/other.html#upnp">UPnP</a></td>
+<td>Disponible; verificado en un módem de casa</td>
+</tr>
+<tr>
+<td>TP-Link Archer</td>
+<td><a href="../devices/tp-link.html#archer">Archer</a></td>
+<td>Disponible; solo los equipos conectados; solo se conoce la página del AXE75, y no tiene usuario de solo lectura (mira la guía)</td>
+</tr>
+<tr>
+<td>OpenWrt, GL.iNet</td>
+<td><a href="../devices/openwrt.html#openwrt">OpenWrt</a>, <a href="../devices/openwrt.html#glinet">GL.iNet</a></td>
+<td>Verificado en el software del fabricante (solo OpenWrt)</td>
+</tr>
+<tr>
+<td>MikroTik</td>
+<td><a href="../devices/mikrotik.html#routeros">RouterOS</a></td>
+<td>Verificado en el software del fabricante</td>
+</tr>
+<tr>
+<td>OPNsense</td>
+<td><a href="../devices/opnsense.html#opnsense">OPNsense</a></td>
+<td>Verificado en el software del fabricante</td>
+</tr>
+<tr>
+<td>FRITZ!Box, routers del proveedor con TR-064</td>
+<td><a href="../devices/fritzbox.html#fritzbox">FRITZ!Box</a>, <a href="../devices/fritzbox.html#other-tr064">TR-064</a></td>
+<td>Disponible; sin verificar (solo la especificación pública)</td>
+</tr>
+<tr>
+<td>Netgear Nighthawk, Orbi</td>
+<td><a href="../devices/netgear.html#nighthawk-orbi">Nighthawk y Orbi</a></td>
+<td>Disponible; sin verificar (solo la especificación pública)</td>
+</tr>
+<tr>
+<td>eero, Google o Nest Wifi, Deco</td>
+<td><a href="../devices/other.html#cloud-mesh">Malla en la nube</a>, <a href="../devices/tp-link.html#deco">Deco</a></td>
+<td>Solo por descubrimiento</td>
+</tr>
+</tbody></table>
+<h2 id="2-ejemplo-un-módem-con-upnp">2. Ejemplo: un módem con UPnP</h2>
+<p>El caso más sencillo, y el que aceptan casi todos los módems de casa.</p>
+<ol>
+<li>En la página del módem, asegúrate de que UPnP esté activo (<a href="../devices/other.html#upnp">guía de UPnP</a>).</li>
+<li>En «Agregar aparato», busca <code>UPnP</code> y elige la entrada de módems y routers con UPnP IGD.</li>
+<li>Presiona <strong>Configurar la conexión</strong>, escribe la dirección del módem (por ejemplo <code>192.0.2.1</code>) y presiona <strong>«Probar conexión»</strong>.</li>
+<li>Guarda.</li>
+</ol>
+<p><img src="../../img/tutorials/es/your-router-home.png" alt="La portada con la bajada y la subida de la WAN"></p>
+<p>En un minuto la portada muestra cuánto se está bajando y subiendo. UPnP no lista los equipos conectados; para eso, mira <a href="aps-or-controller.html">puntos de acceso o un controlador Wi-Fi</a> o un router cuyo conector lea clientes.</p>
+<h2 id="3-mira-lo-que-lee-tu-router">3. Mira lo que lee tu router</h2>
+<p>En un router o un controlador que lee su propio conector (OpenWrt, MikroTik, OPNsense, FRITZ!Box y TR-064, Netgear, UniFi, Omada), <strong>Red → «Routers»</strong> («Routers y controladores») muestra, de cada uno, lo que leyó: el sistema (nombre, modelo, versión, tiempo encendido), la WAN, los clientes según cómo se conectan, y sus interfaces, puntos de acceso, switches con sus puertos y PoE, y gateways. Lo que no leyó dice «sin datos», y un conector que falla muestra ahí su error. Cada una de esas fichas de «Agregar aparato» tiene además el enlace «Ver lo que lee» a esta página.</p>
+<p>Un TP-Link Archer no está en esa pantalla: su conector lee solo los clientes conectados, y sus clientes de Wi-Fi aparecen en <strong>Red → «Wi-Fi»</strong> con «vía TP-Link» como punto de acceso.</p>
+<p><img src="../../img/tutorials/es/your-router-controllers.png" alt="Red → Routers: lo que lee cada router y controlador"></p>
+<p>Sigue: <a href="managed-switch.html">un switch administrable</a>.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../tutorials/your-router.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

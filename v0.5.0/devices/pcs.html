@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>PCs and servers · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="pcs-and-servers">PCs and servers</h1>
+<p><em>Español: <a href="../es/devices/pcs.html">../es/devices/pcs.md</a></em></p>
+<h2 id="agent">Agent</h2>
+<p>A PC or server at home tells Tonatiuh how it is doing through an <strong>agent</strong>: a small program on that machine that publishes its state every minute. Tonatiuh reads it with the <strong>agent</strong> connector. <strong>Tonatiuh ships no agent yet:</strong> the PC needs one that publishes what the agent protocol (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/contract/agents.yaml">contract/agents.yaml</a>) says. The full protocol, the message and a minimal example agent are in <a href="../agents.html">Agents</a>.</p>
+<p><strong>Verified:</strong> not yet.</p>
+<p><strong>Tonatiuh never connects to the PC.</strong> The agent only publishes, to its own topic, on Tonatiuh&#39;s MQTT broker (port 8883, with TLS). It receives no commands, runs nothing coming from Tonatiuh and opens no ports. The broker lets each agent&#39;s user write only to its own topic. That is the read-only setup: there is nothing to lock down on the PC.</p>
+<p><strong>Nothing to set up for the broker.</strong> The agents connector reads the broker the installer sets up (<code>mosquitto:1883</code>) by default. You only change it if you run your own broker.</p>
+<ol>
+<li>Turn on the «agent» connector. It needs no fields.</li>
+<li>On the PC&#39;s page, create its agent credential (<strong>Add the agent</strong>). It asks for the PIN. Tonatiuh shows the agent&#39;s username, password and topic, with an example configuration. The password is shown <strong>only once</strong>: copy it now, Tonatiuh keeps only a fingerprint of it. The username and topic can be seen again on the PC&#39;s page.</li>
+<li>On the PC, set up an agent with that credential and Tonatiuh&#39;s broker (MQTT over TLS, port 8883, with the broker&#39;s CA certificate), as <a href="../agents.html">Agents</a> explains, and start it.</li>
+<li>Within a minute or two the PC&#39;s page shows its data.</li>
+</ol>
+<p><strong>Rotate</strong> gives a new password and the old one stops working; <strong>Revoke</strong> removes the agent. Both ask for the PIN. Tonatiuh accepts up to 24 agents.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>What you see</th>
+<th>What you don&#39;t</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CPU, memory, disks, uptime, the services you chose and pending patches, if the agent publishes them</td>
+<td>Tonatiuh ships no agent yet: the PC needs one that publishes what agents.yaml says</td>
+</tr>
+<tr>
+<td></td>
+<td>Nothing beyond agents.yaml: it runs no commands</td>
+</tr>
+<tr>
+<td></td>
+<td>What the agent does not publish; if it stops publishing, since when</td>
+</tr>
+<tr>
+<td></td>
+<td>Why a watched service is not running: only that it is not</td>
+</tr>
+</tbody></table>
+<p>With no news for 10 minutes, the PC shows as off, or down if it was not turned off on purpose.</p>
+<h2 id="report-your-model">Report your model</h2>
+<p>If an agent setup works for you (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the operating system and which agent you used. <strong>Never paste IP addresses, MACs, serial numbers, agent usernames or passwords.</strong></p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/pcs.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

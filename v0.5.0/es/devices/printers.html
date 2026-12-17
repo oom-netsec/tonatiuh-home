@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Impresoras · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="../tutorials/index.html">Tutoriales</a></li><li><a href="index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="impresoras">Impresoras</h1>
+<p><em>English: <a href="../../devices/printers.html">../../devices/printers.md</a></em></p>
+<p>Tonatiuh muestra el estado de tus impresoras en su ficha. Nunca lee los trabajos de impresión ni su contenido.</p>
+<p><a id="ipp"></a></p>
+<h2 id="ipp">IPP</h2>
+<p>Casi cualquier impresora de red habla <strong>IPP</strong> (Internet Printing Protocol, RFC 8011) (según la documentación de la PWG para IPP/2.0: casi todas las impresoras que se venden hoy lo soportan). Tonatiuh la lee con el conector <strong>ipp</strong>, a lo más cada 5 minutos.</p>
+<p><strong>Verificado:</strong> en el equipo, una impresora de red, con Tonatiuh 0.2.</p>
+<p>Las preguntas de estado de IPP no piden usuario, así que no hay usuario de solo lectura que crear.</p>
+<ol>
+<li>Asegúrate de que IPP esté activo (casi siempre lo está). En la página web de la impresora puede aparecer como IPP, IPP Everywhere o AirPrint (ruta de menú todavía sin confirmar en un firmware concreto).</li>
+<li>En «Agregar aparato», busca la impresora IPP y escribe su dirección (por ejemplo <code>192.0.2.30</code>, o su dirección IPP completa si la sabes). Presiona «Probar conexión» y guarda.</li>
+</ol>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Lo que verás</th>
+<th>Lo que no</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Estado, y niveles de tinta o tóner</td>
+<td>Los trabajos de impresión y su contenido: no se leen</td>
+</tr>
+<tr>
+<td></td>
+<td>Lo que la impresora no publica por IPP</td>
+</tr>
+</tbody></table>
+<p><a id="bambu"></a></p>
+<h2 id="bambu">Bambu</h2>
+<p>Impresoras 3D Bambu Lab (series X1, P1 y A1) ligadas a una cuenta Bambu. Tonatiuh las lee con el conector <strong>bambu</strong>.</p>
+<p><strong>Verificado:</strong> todavía no.</p>
+<p><strong>Va por la nube de Bambu, no por el modo LAN.</strong> El conector bambu lee la impresora por el <strong>servicio MQTT en la nube de Bambu</strong>, no directo de la impresora en tu red, así que sale a internet. Solo habla con los servidores de Bambu (<code>&lt;algo&gt;.mqtt.bambulab.com:8883</code>): el token nunca se manda a otro lado ni aparece en errores o registros.</p>
+<ol>
+<li>Necesitas tres cosas: el UID de tu cuenta de la nube de Bambu (solo dígitos), el número de serie de la impresora y un token de acceso.</li>
+<li>Tonatiuh no consigue el token por ti. Una fuente conocida es una integración Bambu Lab de Home Assistant en la que ya iniciaste sesión.</li>
+<li>En «Agregar aparato», escríbelos. El campo obligatorio <strong>server</strong> es el servidor MQTT en la nube de Bambu de tu cuenta, escrito como host y puerto sin <code>mqtts://</code>: <code>&lt;algo&gt;.mqtt.bambulab.com:8883</code>. Tonatiuh rechaza cualquier otra dirección. Qué nombre corresponde a la región de tu cuenta (por ejemplo <code>us</code> para la mayoría de las cuentas, <code>cn</code> para cuentas en China) todavía está sin confirmar; la misma integración que te dio el token suele mostrarlo. Luego presiona «Probar conexión».</li>
+<li>Si después la nube rechaza el token, el panel te dice que vuelvas a enlazar la impresora: repite estos pasos con un token nuevo.</li>
+</ol>
+<p><strong>No hay acceso de solo lectura.</strong> El token de Bambu no separa leer de escribir: quien lo tiene puede controlar la impresora. Tonatiuh lo guarda cifrado y solo lee. Lo único que puede cambiar es la <strong>luz</strong> de la impresora, y solo si lo configuras aparte, en sus archivos; cada cambio pide el PIN y queda en la bitácora.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Lo que verás</th>
+<th>Lo que no</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Avance de la impresión, temperaturas y la vista previa del trabajo</td>
+<td>Va por el MQTT de la nube de Bambu, no por el modo LAN: sale a internet</td>
+</tr>
+<tr>
+<td></td>
+<td>El token de Bambu no separa leer de escribir: Tonatiuh solo lee con él, y la luz es su única escritura, por el ejecutor</td>
+</tr>
+<tr>
+<td></td>
+<td>La versión (habría que mandarle un comando)</td>
+</tr>
+</tbody></table>
+<h2 id="reporta-tu-modelo">Reporta tu modelo</h2>
+<p>Si tu impresora funciona (o no), cuéntanos con el formulario <strong>«Reporte de equipo»</strong> en GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Di la marca, el modelo, la versión del firmware y lo que mostró Tonatiuh. <strong>Nunca pegues direcciones IP, MAC, números de serie, IDs de usuario, tokens ni contraseñas.</strong></p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../devices/printers.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

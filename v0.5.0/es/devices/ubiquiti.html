@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Ubiquiti · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="../tutorials/index.html">Tutoriales</a></li><li><a href="index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="ubiquiti">Ubiquiti</h1>
+<p><em>English: <a href="../../devices/ubiquiti.html">devices/ubiquiti.md</a></em></p>
+<p>Los equipos Ubiquiti se leen de una de dos formas: a través del controlador UniFi Network o, para EdgeSwitch y switches sueltos, por SNMP.</p>
+<p><a id="unifi"></a></p>
+<h2 id="unifi">UniFi</h2>
+<p>UniFi Network, como aplicación instalada por ti o en una consola UniFi OS (Cloud Key, Dream Machine, UniFi OS Server). Lo lee el conector <strong>unifi</strong> por la API local del controlador. Solo se ha probado la aplicación instalada por ti; las consolas se leen según descripciones públicas y aún no están verificadas.</p>
+<p><strong>Verificado:</strong> en el software del fabricante, hasta donde llega el laboratorio: UniFi Network 10.6.109 (la aplicación, en una VM), Tonatiuh 0.4. El conector entró como administrador de solo lectura por https con la huella fijada y leyó su rol, el sitio default y la información del sistema. Ahí no había nada adoptado, así que los clientes, los APs, los switches y sus puertos todavía no están verificados, ni en un equipo real.</p>
+<h3 id="crea-el-usuario-de-solo-lectura">Crea el usuario de solo lectura</h3>
+<ol>
+<li>Crea un usuario local con el rol «View Only». En UniFi Network, en los ajustes de administradores y usuarios, agrega un administrador <code>tonatiuh-ro</code>, limítalo a <strong>acceso local</strong> (no una cuenta de la nube de Ubiquiti), dale el rol <strong>View Only</strong> y ponle <code>&lt;una contraseña larga y aleatoria&gt;</code> (ruta de menú todavía sin confirmar en un firmware concreto).</li>
+<li>Si tienes varios sitios, anota el nombre del sitio que Tonatiuh debe leer.</li>
+<li>En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión». «Probar conexión» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.</li>
+</ol>
+<h3 id="lo-que-verás">Lo que verás</h3>
+<ul>
+<li>Clientes, con su AP o puerto del switch</li>
+<li>Los APs, los switches y sus puertos</li>
+</ul>
+<h3 id="lo-que-no-verás">Lo que no verás</h3>
+<ul>
+<li>En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante</li>
+<li>Consolas UniFi OS (Cloud Key, Dream Machine, UniFi OS Server): se leen en /api/auth/login y /proxy/network, según descripciones públicas; aún sin verificar</li>
+<li>Instalaciones de Ubiquiti solo en la nube (sin consola local)</li>
+</ul>
+<h3 id="lo-que-encontró-el-laboratorio">Lo que encontró el laboratorio</h3>
+<p>Con UniFi Network Application 10.6.109 (el paquete Debian del propio Ubiquiti) en una VM, un administrador local con el rol de solo lectura entró, y respondieron la información del sistema, la salud del sitio y la lista de clientes. Crear una red fue rechazado (<code>NoPermission</code>), y una contraseña equivocada fue rechazada. El laboratorio no tenía aparatos que adoptar, así que no se pudieron mostrar puntos de acceso, switches ni sus clientes.</p>
+<p><a id="snmp"></a></p>
+<h2 id="snmp">SNMP</h2>
+<p>EdgeSwitch y otros switches Ubiquiti sueltos (ES-…, EdgeSwitch…, USW-…). Los lee el conector genérico <strong>snmp</strong>, con MIB estándar (IF-MIB, BRIDGE y Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).</p>
+<p><strong>Verificado:</strong> todavía no en un switch Ubiquiti real. La lectura SNMP genérica se comprobó en el laboratorio contra net-snmp con tablas de switch sembradas, no con el firmware de Ubiquiti.</p>
+<h3 id="crea-el-usuario-de-solo-lectura-1">Crea el usuario de solo lectura</h3>
+<ol>
+<li>Activa SNMP v3 con un usuario de solo lectura (authPriv). En un EdgeSwitch, los ajustes de SNMP están en la página web o en la CLI: crea un usuario <code>tonatiuh-ro</code> con autenticación SHA y cifrado AES, en un grupo o vista que solo pueda leer (ruta de menú todavía sin confirmar en un firmware concreto).</li>
+<li>Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca <code>public</code>.</li>
+<li>Permítelo solo desde la dirección de Tonatiuh.</li>
+<li>En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».</li>
+</ol>
+<p>Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128, o DES si pones <strong>des</strong> para un switch que no ofrece AES (Tonatiuh nunca cae a DES por su cuenta). Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.</p>
+<h3 id="lo-que-ves">Lo que ves</h3>
+<ul>
+<li>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica</li>
+<li>Cada puerto: enlace, velocidad, tráfico y errores</li>
+<li>Qué MAC está detrás de cada puerto, y los vecinos LLDP</li>
+<li>PoE por puerto, si el switch lo tiene</li>
+</ul>
+<h3 id="lo-que-no-ves">Lo que no ves</h3>
+<ul>
+<li>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe</li>
+<li>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)</li>
+<li>Adoptado por UniFi: léelo a través del controlador (mira <a href="#unifi">UniFi</a>)</li>
+<li>La potencia PoE por puerto: la MIB estándar solo tiene su estado y su clase</li>
+</ul>
+<h2 id="reporta-tu-modelo">Reporta tu modelo</h2>
+<p>Si tu modelo funciona (o no), cuéntanos con el formulario <strong>Device report</strong> («Reporte de equipo») en GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Di la marca, el modelo y la versión del firmware, y qué mostró Tonatiuh. Nunca pegues direcciones IP, direcciones MAC, números de serie ni contraseñas.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../devices/ubiquiti.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

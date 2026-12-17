@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Printers · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="printers">Printers</h1>
+<p><em>Español: <a href="../es/devices/printers.html">../es/devices/printers.md</a></em></p>
+<p>Tonatiuh shows your printers&#39; state on their device page. It never reads print jobs or their content.</p>
+<h2 id="ipp">IPP</h2>
+<p>Almost any network printer speaks <strong>IPP</strong> (the Internet Printing Protocol, RFC 8011) (per PWG docs for IPP/2.0: nearly all printers sold today support it). Tonatiuh reads it with the <strong>ipp</strong> connector, every 5 minutes at most.</p>
+<p><strong>Verified:</strong> on hardware, a network printer, with Tonatiuh 0.2.</p>
+<p>IPP&#39;s status questions need no user, so there is no read-only user to create.</p>
+<ol>
+<li>Make sure IPP is on (it usually is). In the printer&#39;s web page it may be listed as IPP, IPP Everywhere or AirPrint (menu path not yet confirmed against a specific firmware).</li>
+<li>In «Add device», search for the IPP printer and fill in its address (for example <code>192.0.2.30</code>, or its full IPP address if you know it). Press «Test connection», then save.</li>
+</ol>
+<table tabindex="0">
+<thead>
+<tr>
+<th>What you see</th>
+<th>What you don&#39;t</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>State, and ink or toner levels</td>
+<td>Print jobs and their content: not read</td>
+</tr>
+<tr>
+<td></td>
+<td>Whatever the printer does not publish over IPP</td>
+</tr>
+</tbody></table>
+<h2 id="bambu">Bambu</h2>
+<p>Bambu Lab 3D printers (X1, P1 and A1 series) linked to a Bambu account. Tonatiuh reads them with the <strong>bambu</strong> connector.</p>
+<p><strong>Verified:</strong> not yet.</p>
+<p><strong>It goes through Bambu&#39;s cloud, not LAN mode.</strong> The bambu connector reads the printer through <strong>Bambu&#39;s cloud MQTT service</strong>, not straight from the printer on your network, so it reaches the internet. It talks only to Bambu&#39;s servers (<code>&lt;something&gt;.mqtt.bambulab.com:8883</code>): the token is never sent anywhere else and never shown in errors or logs.</p>
+<ol>
+<li>You need three things: your Bambu cloud account&#39;s UID (digits only), the printer&#39;s serial number and an access token.</li>
+<li>Tonatiuh does not get the token for you. One known source is a Home Assistant Bambu Lab integration you are already logged in to.</li>
+<li>In «Add device», fill them in. The required <strong>server</strong> field is the Bambu cloud MQTT server of your account, written as host and port with no <code>mqtts://</code>: <code>&lt;something&gt;.mqtt.bambulab.com:8883</code>. Tonatiuh refuses any other address. Which name fits your account&#39;s region (for example <code>us</code> for most accounts, <code>cn</code> for accounts in China) is not yet confirmed; the same integration that gave you the token usually shows it. Then press «Test connection».</li>
+<li>If the cloud later rejects the token, the panel says to link the printer again: repeat these steps with a new token.</li>
+</ol>
+<p><strong>There is no read-only access.</strong> Bambu&#39;s token does not separate reading from writing: whoever holds it can control the printer. Tonatiuh keeps it encrypted and only reads. The one thing it can change is the printer&#39;s <strong>light</strong>, and only if you set that up apart, in its files; each change asks for the PIN and goes to the audit log.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>What you see</th>
+<th>What you don&#39;t</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Print progress, temperatures and the preview of the job</td>
+<td>It goes through the Bambu cloud&#39;s MQTT, not LAN mode: it reaches the internet</td>
+</tr>
+<tr>
+<td></td>
+<td>Bambu&#39;s token does not separate reading from writing: Tonatiuh only reads with it, and the light is its one write, through the executor</td>
+</tr>
+<tr>
+<td></td>
+<td>The version (it would need a command sent)</td>
+</tr>
+</tbody></table>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your printer works (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the brand, model and firmware version and what Tonatiuh showed. <strong>Never paste IP addresses, MACs, serial numbers, user IDs, tokens or passwords.</strong></p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/printers.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

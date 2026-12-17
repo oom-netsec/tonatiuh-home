@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Netgear · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="netgear">Netgear</h1>
+<p><em>Español: <a href="../es/devices/netgear.html">es/devices/netgear.md</a></em></p>
+<p>Netgear has switches Tonatiuh reads over SNMP, Plus switches it can only see on the network, and Nighthawk and Orbi routers it reads with their own connector.</p>
+<h2 id="managed-switches">Managed switches</h2>
+<p>Smart and managed switches (GS1…T…, GS3…T…, GS5…T…, GS7…T…, GSM…, GC…, M4…, MS5…, XS7…T…). They are read by the generic <strong>snmp</strong> connector, with standard MIBs (IF-MIB, BRIDGE and Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).</p>
+<p><strong>Verified:</strong> not yet on a real Netgear switch. The generic SNMP reading was checked in the lab against net-snmp with seeded switch tables, not Netgear&#39;s firmware.</p>
+<h3 id="create-the-read-only-user">Create the read-only user</h3>
+<ol>
+<li>Turn on SNMP v3 with a read-only user (authPriv). The SNMP settings are usually under <strong>System → SNMP</strong> in the web page (menu path not yet confirmed against a specific firmware). Pick authentication SHA and privacy AES if the switch offers them. On some models SNMPv3 is tied to an existing account instead of a separate user: then use the switch&#39;s read-only (guest) account if it has one, never the admin account (not yet confirmed).</li>
+<li>Only if the switch has no v3, or v3 only works with the admin account: v2c with a read-only community (it travels in clear text). Use a long random community, never <code>public</code>.</li>
+<li>Allow it only from Tonatiuh&#39;s address (the community&#39;s allowed host or the management access list) (menu path not yet confirmed against a specific firmware).</li>
+<li>In «Add device», fill in its address and the read-only user, then press «Test connection».</li>
+</ol>
+<p>Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128, or DES if you set <strong>des</strong> for a switch that offers no AES (Tonatiuh never falls back to DES on its own). Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.</p>
+<h3 id="what-you-see">What you see</h3>
+<ul>
+<li>System: name, model, uptime and temperature if it publishes it</li>
+<li>Each port: link, speed, traffic and errors</li>
+<li>Which MAC is behind which port, and LLDP neighbours</li>
+<li>PoE per port, if the switch has it</li>
+</ul>
+<h3 id="what-you-dont-see">What you don&#39;t see</h3>
+<ul>
+<li>Which client is on Wi-Fi and its signal: a switch does not know</li>
+<li>What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)</li>
+<li>PoE power per port: the standard MIB has only its state and class</li>
+</ul>
+<p><a id="plus"></a></p>
+<h2 id="plus-switches">Plus switches</h2>
+<p>Plus switches (GS1…E, GS3…E, GS1…EP, GS3…EP, GS3…EPP, GS1…PE, GS1…EMX, JGS5…E, JGS5…PE). Tonatiuh only sees them through <strong>discovery</strong>.</p>
+<p>Plus switches have no SNMP, and Netgear&#39;s configuration utility is not an interface Tonatiuh can read, so there is no read-only way in.</p>
+<h3 id="set-it-up">Set it up</h3>
+<ol>
+<li>Nothing to set up: connect it to your network and Tonatiuh finds it.</li>
+</ol>
+<h3 id="what-you-see-1">What you see</h3>
+<ul>
+<li>It shows up in «On your network»: address, MAC, maker and its name if it announces one</li>
+<li>Whether it answers, and since when</li>
+</ul>
+<h3 id="what-you-dont-see-1">What you don&#39;t see</h3>
+<ul>
+<li>Its ports and traffic: Plus switches have no SNMP</li>
+<li>Discovery only looks at the subnet of the default route (up to 1024 addresses)</li>
+</ul>
+<p><a id="nighthawk-orbi"></a></p>
+<h2 id="nighthawk-and-orbi-routers">Nighthawk and Orbi routers</h2>
+<p>Nighthawk and Orbi routers (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). They are read by the <strong>netgear</strong> connector through the routers&#39; SOAP interface.</p>
+<p><strong>Status:</strong> the netgear connector is available in «Add device». It was built from the public specification only, with no recorded responses, so it is not verified yet.</p>
+<h3 id="set-it-up-1">Set it up</h3>
+<p>These routers have no read-only user, so the least-privilege option is the admin password, used only to read. Tonatiuh never changes a setting through it, and keeps it encrypted in its store.</p>
+<blockquote>
+<p><strong>Over http, the router&#39;s admin password travels unencrypted.</strong> The SOAP interface sends the username and password in every login. On <code>http://</code> (port 5000 or 80), anyone who can watch your home network can read the full admin password of your router, at every login. Use https when your router offers it; Tonatiuh says so on the device when it reads over http.</p>
+</blockquote>
+<ol>
+<li>Have the router&#39;s admin password at hand.</li>
+<li>If the router has https, use it and pin its fingerprint: over http the password travels unencrypted. Then write its address with https and the port of its https page (your router&#39;s manual says which), for example <code>https://192.0.2.1:&lt;port&gt;</code>. Only if your router has no https, use <code>http://192.0.2.1:5000</code>, knowing the password crosses the network unencrypted.</li>
+<li>In «Add device», fill in its address and the admin password, then press «Test connection». Over https, the first «Test connection» reads nothing and shows the fingerprint (SHA-256) of the router&#39;s certificate: check it, paste it in the fingerprint field and press «Test connection» again. From then on Tonatiuh only talks to a router with that certificate. The password is used only to read.</li>
+</ol>
+<h3 id="what-you-will-see">What you will see</h3>
+<ul>
+<li>Connected devices, with their name and address</li>
+<li>Its model and firmware version</li>
+</ul>
+<h3 id="what-you-wont-see">What you won&#39;t see</h3>
+<ul>
+<li>Which models and firmware answer: it changes with each one</li>
+<li>It has no read-only user: the admin password is used, and only to read</li>
+<li>Over http its login sends the admin password unencrypted: use https where the router has it</li>
+<li>Internet traffic: not read</li>
+</ul>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your model works (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the brand, model and firmware version, and what Tonatiuh showed. Never paste IP addresses, MAC addresses, serial numbers or passwords.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/netgear.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

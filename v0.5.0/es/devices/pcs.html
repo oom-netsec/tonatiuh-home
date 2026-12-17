@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>PC y servidores · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="../tutorials/index.html">Tutoriales</a></li><li><a href="index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="pc-y-servidores">PC y servidores</h1>
+<p><em>English: <a href="../../devices/pcs.html">../../devices/pcs.md</a></em></p>
+<p><a id="agent"></a></p>
+<h2 id="agente">Agente</h2>
+<p>Una PC o un servidor de la casa le cuenta a Tonatiuh cómo está por medio de un <strong>agente</strong>: un programa chico en ese equipo que publica su estado cada minuto. Tonatiuh lo lee con el conector <strong>agent</strong>. <strong>Tonatiuh todavía no trae un agente:</strong> la PC necesita uno que publique lo que dice el protocolo de agentes (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/contract/agents.yaml">contract/agents.yaml</a>). El protocolo completo, el mensaje y un agente mínimo de ejemplo están en <a href="../agentes.html">Agentes</a>.</p>
+<p><strong>Verificado:</strong> todavía no.</p>
+<p><strong>Tonatiuh nunca se conecta a la PC.</strong> El agente solo publica, en su propio tema, en el broker MQTT de Tonatiuh (puerto 8883, con TLS). No recibe órdenes, no corre nada que venga de Tonatiuh y no abre puertos. El broker deja que el usuario de cada agente escriba solo en su tema. Esa es la configuración de solo lectura: no hay nada que cerrar en la PC.</p>
+<p><strong>Nada que configurar para el broker.</strong> El conector de agentes lee por omisión el broker que pone el instalador (<code>mosquitto:1883</code>). Solo lo cambias si usas tu propio broker.</p>
+<ol>
+<li>Enciende el conector «agent». No necesita campos.</li>
+<li>En la ficha de la PC, crea su credencial de agente (<strong>Dar de alta el agente</strong>). Pide el PIN. Tonatiuh muestra el usuario, la contraseña y el tema del agente, con una configuración de ejemplo. La contraseña se ve <strong>una sola vez</strong>: cópiala ya, Tonatiuh solo guarda una huella de ella. El usuario y el tema se pueden volver a ver en la ficha de la PC.</li>
+<li>En la PC, configura un agente con esa credencial y el broker de Tonatiuh (MQTT con TLS, puerto 8883, con el certificado de la CA del broker), como explica <a href="../agentes.html">Agentes</a>, y arráncalo.</li>
+<li>En un minuto o dos la ficha de la PC muestra sus datos.</li>
+</ol>
+<p><strong>Rotar</strong> da una contraseña nueva y la anterior deja de servir; <strong>Revocar</strong> quita el agente. Los dos piden el PIN. Tonatiuh acepta hasta 24 agentes.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Lo que verás</th>
+<th>Lo que no</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CPU, memoria, discos, tiempo encendido, los servicios que elijas y parches pendientes, si el agente los publica</td>
+<td>Tonatiuh todavía no trae un agente: la PC necesita uno que publique lo que dice agents.yaml</td>
+</tr>
+<tr>
+<td></td>
+<td>Nada fuera de lo que dice agents.yaml: no ejecuta comandos</td>
+</tr>
+<tr>
+<td></td>
+<td>Lo que el agente no publica; si deja de publicar, desde cuándo</td>
+</tr>
+<tr>
+<td></td>
+<td>Por qué un servicio vigilado no está corriendo: solo que no lo está</td>
+</tr>
+</tbody></table>
+<p>Sin noticias en 10 minutos, la PC aparece apagada, o caída si no se apagó a propósito.</p>
+<h2 id="reporta-tu-modelo">Reporta tu modelo</h2>
+<p>Si te funciona una configuración de agente (o no), cuéntanos con el formulario <strong>«Reporte de equipo»</strong> en GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Di el sistema operativo y qué agente usaste. <strong>Nunca pegues direcciones IP, MAC, números de serie, usuarios de agente ni contraseñas.</strong></p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../devices/pcs.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

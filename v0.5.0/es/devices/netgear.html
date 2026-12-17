@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Netgear · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="../tutorials/index.html">Tutoriales</a></li><li><a href="index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="netgear">Netgear</h1>
+<p><em>English: <a href="../../devices/netgear.html">devices/netgear.md</a></em></p>
+<p>Netgear tiene switches que Tonatiuh lee por SNMP, switches Plus que solo puede ver en la red y routers Nighthawk y Orbi que lee con su propio conector.</p>
+<p><a id="managed-switches"></a></p>
+<h2 id="switches-inteligentes-y-administrables">Switches inteligentes y administrables</h2>
+<p>Switches inteligentes y administrables (GS1…T…, GS3…T…, GS5…T…, GS7…T…, GSM…, GC…, M4…, MS5…, XS7…T…). Los lee el conector genérico <strong>snmp</strong>, con MIB estándar (IF-MIB, BRIDGE y Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).</p>
+<p><strong>Verificado:</strong> todavía no en un switch Netgear real. La lectura SNMP genérica se comprobó en el laboratorio contra net-snmp con tablas de switch sembradas, no con el firmware de Netgear.</p>
+<h3 id="crea-el-usuario-de-solo-lectura">Crea el usuario de solo lectura</h3>
+<ol>
+<li>Activa SNMP v3 con un usuario de solo lectura (authPriv). Los ajustes de SNMP suelen estar en <strong>System → SNMP</strong> en la página web (ruta de menú todavía sin confirmar en un firmware concreto). Elige autenticación SHA y privacidad AES si el switch las ofrece. En algunos modelos SNMPv3 va atado a una cuenta existente en vez de a un usuario aparte: entonces usa la cuenta de solo lectura (invitado) del switch si la tiene, nunca la de administrador (todavía sin confirmar).</li>
+<li>Solo si el switch no tiene v3, o v3 solo funciona con la cuenta de administrador: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca <code>public</code>.</li>
+<li>Permítelo solo desde la dirección de Tonatiuh (el equipo permitido de la comunidad o la lista de acceso de administración) (ruta de menú todavía sin confirmar en un firmware concreto).</li>
+<li>En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».</li>
+</ol>
+<p>Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128, o DES si pones <strong>des</strong> para un switch que no ofrece AES (Tonatiuh nunca cae a DES por su cuenta). Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.</p>
+<h3 id="lo-que-ves">Lo que ves</h3>
+<ul>
+<li>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica</li>
+<li>Cada puerto: enlace, velocidad, tráfico y errores</li>
+<li>Qué MAC está detrás de cada puerto, y los vecinos LLDP</li>
+<li>PoE por puerto, si el switch lo tiene</li>
+</ul>
+<h3 id="lo-que-no-ves">Lo que no ves</h3>
+<ul>
+<li>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe</li>
+<li>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)</li>
+<li>La potencia PoE por puerto: la MIB estándar solo tiene su estado y su clase</li>
+</ul>
+<p><a id="plus"></a></p>
+<h2 id="switches-plus">Switches Plus</h2>
+<p>Switches Plus (GS1…E, GS3…E, GS1…EP, GS3…EP, GS3…EPP, GS1…PE, GS1…EMX, JGS5…E, JGS5…PE). Tonatiuh solo los ve por <strong>descubrimiento</strong>.</p>
+<p>Los switches Plus no tienen SNMP, y la utilidad de configuración de Netgear no es una interfaz que Tonatiuh pueda leer, así que no hay forma de entrar solo a leer.</p>
+<h3 id="prepáralo">Prepáralo</h3>
+<ol>
+<li>Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra.</li>
+</ol>
+<h3 id="lo-que-ves-1">Lo que ves</h3>
+<ul>
+<li>Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia</li>
+<li>Si responde, y desde cuándo</li>
+</ul>
+<h3 id="lo-que-no-ves-1">Lo que no ves</h3>
+<ul>
+<li>Sus puertos y tráfico: los switches Plus no tienen SNMP</li>
+<li>El descubrimiento solo mira la subred de la ruta por defecto (hasta 1024 direcciones)</li>
+</ul>
+<p><a id="nighthawk-orbi"></a></p>
+<h2 id="routers-nighthawk-y-orbi">Routers Nighthawk y Orbi</h2>
+<p>Routers Nighthawk y Orbi (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). Los lee el conector <strong>netgear</strong> por la interfaz SOAP de los routers.</p>
+<p><strong>Estado:</strong> el conector netgear ya está disponible en «Agregar aparato». Se hizo solo a partir de la especificación pública, sin respuestas grabadas, así que todavía no está verificado.</p>
+<h3 id="prepáralo-1">Prepáralo</h3>
+<p>Estos routers no tienen usuario de solo lectura, así que la opción con menos privilegios es la contraseña de administrador, usada solo para leer. Tonatiuh nunca cambia un ajuste con ella, y la guarda cifrada en su almacén.</p>
+<blockquote>
+<p><strong>Por http, la contraseña de administrador del router viaja sin cifrar.</strong> La interfaz SOAP manda el usuario y la contraseña en cada inicio de sesión. Con <code>http://</code> (puerto 5000 u 80), cualquiera que pueda observar la red de tu casa puede leer la contraseña completa de administrador de tu router, en cada inicio de sesión. Usa https si tu router lo ofrece; Tonatiuh lo avisa en el aparato cuando lee por http.</p>
+</blockquote>
+<ol>
+<li>Ten a la mano la contraseña de administrador del router.</li>
+<li>Si el router tiene https, úsalo y fija su huella: por http la contraseña viaja sin cifrar. Entonces escribe su dirección con https y el puerto de su página https (lo dice el manual de tu router), por ejemplo <code>https://192.0.2.1:&lt;puerto&gt;</code>. Solo si tu router no tiene https, usa <code>http://192.0.2.1:5000</code>, sabiendo que la contraseña cruza la red sin cifrar.</li>
+<li>En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar conexión». Por https, el primer «Probar conexión» no lee nada y muestra la huella (SHA-256) del certificado del router: revísala, pégala en el campo de la huella y presiona «Probar conexión» otra vez. Desde entonces Tonatiuh solo habla con un router con ese certificado. La contraseña se usa solo para leer.</li>
+</ol>
+<h3 id="lo-que-verás">Lo que verás</h3>
+<ul>
+<li>Equipos conectados, con su nombre y dirección</li>
+<li>Su modelo y versión de firmware</li>
+</ul>
+<h3 id="lo-que-no-verás">Lo que no verás</h3>
+<ul>
+<li>Qué modelos y firmware responden: cambia con cada uno</li>
+<li>No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer</li>
+<li>Por http su inicio de sesión manda la contraseña de administrador sin cifrar: usa https donde el router lo tenga</li>
+<li>El tráfico de internet: no se lee</li>
+</ul>
+<h2 id="reporta-tu-modelo">Reporta tu modelo</h2>
+<p>Si tu modelo funciona (o no), cuéntanos con el formulario <strong>Device report</strong> («Reporte de equipo») en GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Di la marca, el modelo y la versión del firmware, y qué mostró Tonatiuh. Nunca pegues direcciones IP, direcciones MAC, números de serie ni contraseñas.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../devices/netgear.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

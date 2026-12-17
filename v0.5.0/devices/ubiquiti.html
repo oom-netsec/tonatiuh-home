@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Ubiquiti · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="ubiquiti">Ubiquiti</h1>
+<p><em>Español: <a href="../es/devices/ubiquiti.html">es/devices/ubiquiti.md</a></em></p>
+<p>Ubiquiti gear is read in one of two ways: through the UniFi Network controller, or, for EdgeSwitch and standalone switches, over SNMP.</p>
+<h2 id="unifi">UniFi</h2>
+<p>UniFi Network, as the self-hosted application or on a UniFi OS console (Cloud Key, Dream Machine, UniFi OS Server). It is read by the <strong>unifi</strong> connector through the controller&#39;s local API. Only the self-hosted application has been tried; consoles are read from public descriptions and are not verified yet.</p>
+<p><strong>Verified:</strong> on the vendor&#39;s software, for what the lab has: UniFi Network 10.6.109 (the application, in a VM), Tonatiuh 0.4. The connector logged in as the read-only admin over https with the fingerprint pinned and read its role, the default site and the system information. Nothing was adopted there, so clients, APs, switches and their ports are not verified yet, nor on real hardware.</p>
+<h3 id="create-the-read-only-user">Create the read-only user</h3>
+<ol>
+<li>Create a local user with the «View Only» role. In UniFi Network, in the admins and users settings, add an admin <code>tonatiuh-ro</code>, restrict it to <strong>local access only</strong> (not a Ubiquiti cloud account), give it the <strong>View Only</strong> role, and set <code>&lt;a long random password&gt;</code> (menu path not yet confirmed against a specific firmware).</li>
+<li>If you run several sites, note the name of the site Tonatiuh should read.</li>
+<li>In «Add device», fill in its address and the read-only user, then press «Test connection». «Test connection» shows the certificate fingerprint it saw so you can pin it; without a pinned fingerprint nothing is read over https.</li>
+</ol>
+<h3 id="what-you-will-see">What you will see</h3>
+<ul>
+<li>Clients, with their AP or switch port</li>
+<li>APs, switches and their ports</li>
+</ul>
+<h3 id="what-you-wont-see">What you won&#39;t see</h3>
+<ul>
+<li>Nothing was adopted in the lab: clients, APs and switches are not verified on the vendor&#39;s software yet</li>
+<li>UniFi OS consoles (Cloud Key, Dream Machine, UniFi OS Server): read at /api/auth/login and /proxy/network, from public descriptions; not verified yet</li>
+<li>Ubiquiti cloud-only setups (no local console)</li>
+</ul>
+<h3 id="what-the-lab-found">What the lab found</h3>
+<p>On UniFi Network Application 10.6.109 (Ubiquiti&#39;s own Debian package) in a VM, a local admin with the read-only role signed in, and the system information, site health and client list answered. Creating a network was refused (<code>NoPermission</code>), and a wrong password was refused. The lab had no devices to adopt, so access points, switches and their clients could not be shown.</p>
+<h2 id="snmp">SNMP</h2>
+<p>EdgeSwitch and other standalone Ubiquiti switches (ES-…, EdgeSwitch…, USW-…). They are read by the generic <strong>snmp</strong> connector, with standard MIBs (IF-MIB, BRIDGE and Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).</p>
+<p><strong>Verified:</strong> not yet on a real Ubiquiti switch. The generic SNMP reading was checked in the lab against net-snmp with seeded switch tables, not Ubiquiti&#39;s firmware.</p>
+<h3 id="create-the-read-only-user-1">Create the read-only user</h3>
+<ol>
+<li>Turn on SNMP v3 with a read-only user (authPriv). On an EdgeSwitch, the SNMP settings are in the web page or the CLI: create a user <code>tonatiuh-ro</code> with authentication SHA and encryption AES, in a group or view that can only read (menu path not yet confirmed against a specific firmware).</li>
+<li>Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never <code>public</code>.</li>
+<li>Allow it only from Tonatiuh&#39;s address.</li>
+<li>In «Add device», fill in its address and the read-only user, then press «Test connection».</li>
+</ol>
+<p>Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128, or DES if you set <strong>des</strong> for a switch that offers no AES (Tonatiuh never falls back to DES on its own). Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.</p>
+<h3 id="what-you-see">What you see</h3>
+<ul>
+<li>System: name, model, uptime and temperature if it publishes it</li>
+<li>Each port: link, speed, traffic and errors</li>
+<li>Which MAC is behind which port, and LLDP neighbours</li>
+<li>PoE per port, if the switch has it</li>
+</ul>
+<h3 id="what-you-dont-see">What you don&#39;t see</h3>
+<ul>
+<li>Which client is on Wi-Fi and its signal: a switch does not know</li>
+<li>What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)</li>
+<li>Adopted by UniFi: read it through the controller (see <a href="#unifi">UniFi</a>)</li>
+<li>PoE power per port: the standard MIB has only its state and class</li>
+</ul>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your model works (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the brand, model and firmware version, and what Tonatiuh showed. Never paste IP addresses, MAC addresses, serial numbers or passwords.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/ubiquiti.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Aparatos que Tonatiuh lee · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="../tutorials/index.html">Tutoriales</a></li><li><a href="index.html" aria-current="page">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="aparatos-que-tonatiuh-lee">Aparatos que Tonatiuh lee</h1>
+<p><em>English: <a href="../../devices/index.html">devices/README.md</a></em></p>
+<p>Todo es de solo lectura. «Verificado» dice hasta dónde se probó cada uno, en qué y con qué versión de Tonatiuh; no se promete más. Un aparato que no está en la lista igual se ve en la red: mira <a href="other.html#anything-else">Todo lo demás</a>. Para contarnos cómo te fue con tu modelo, abre un issue «Device report».</p>
+<p>Niveles, de más a menos: <strong>hardware real</strong>; <strong>el software del fabricante</strong> en una VM o un contenedor; <strong>respuestas reales grabadas</strong>, reproducidas; <strong>el reporte de una persona</strong>.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Marca</th>
+<th>Familia</th>
+<th>Modelos</th>
+<th>Lo lee</th>
+<th>Lo que ves</th>
+<th>Lo que no</th>
+<th>Verificado</th>
+<th>Guía</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Cisco</td>
+<td>Catalyst switches with IOS</td>
+<td><code>Catalyst *</code>, <code>WS-C*</code>, <code>WS C*</code>, <code>WSC*</code>, <code>C1000*</code>, <code>C2960*</code>, <code>C3560*</code>, <code>C3650*</code>, <code>C3850*</code>, <code>C9200*</code>, <code>C9300*</code>, <code>C9500*</code>, <code>2960*</code>, <code>3560*</code>, <code>3650*</code>, <code>3850*</code>, <code>9200*</code>, <code>9300*</code>, <code>9500*</code>, <code>IE-*</code>, <code>IE *</code></td>
+<td><code>cisco-ios</code></td>
+<td>Sistema: tiempo encendido, temperatura y CPU<br>Cada puerto: enlace, velocidad, tráfico y errores<br>Qué MAC está detrás de cada puerto, las VLAN y los vecinos CDP<br>PoE por puerto, si el switch lo tiene<br>Respaldos de la configuración, cuando los pides</td>
+<td>La configuración guardada solo se ve en los respaldos<br>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe</td>
+<td>Todavía no</td>
+<td><a href="cisco.html#ios-switches">guía</a></td>
+</tr>
+<tr>
+<td>Cisco</td>
+<td>Small Business and CBS switches</td>
+<td><code>SG*</code>, <code>CBS*</code></td>
+<td><code>snmp</code></td>
+<td>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica<br>Cada puerto: enlace, velocidad, tráfico y errores<br>Qué MAC está detrás de cada puerto, y los vecinos LLDP<br>PoE por puerto, si el switch lo tiene</td>
+<td>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe<br>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)</td>
+<td>Todavía no</td>
+<td><a href="cisco.html#small-business">guía</a></td>
+</tr>
+<tr>
+<td>Cisco</td>
+<td>Catalyst 9800 embedded wireless controller (EWC)</td>
+<td><code>C9800*</code>, <code>EWC*</code>, <code>C91*AXI*</code></td>
+<td><code>cisco-ewc</code></td>
+<td>Clientes Wi-Fi: en qué AP, en qué banda y su señal<br>Los APs y sus vecinos</td>
+<td>Lo que entra por cable o por otro router</td>
+<td>Todavía no</td>
+<td><a href="cisco.html#ewc">guía</a></td>
+</tr>
+<tr>
+<td>TP-Link</td>
+<td>Archer routers</td>
+<td><code>Archer *</code>, <code>AXE5400</code></td>
+<td><code>tplink</code></td>
+<td>Equipos conectados, por banda, con su nombre y dirección</td>
+<td>Otros modelos Archer: solo se conoce la página del AXE75<br>No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer</td>
+<td>Todavía no</td>
+<td><a href="tp-link.html#archer">guía</a></td>
+</tr>
+<tr>
+<td>TP-Link</td>
+<td>JetStream and Omada switches (standalone)</td>
+<td><code>T*G-*</code>, <code>T*G *</code>, <code>TL-SG2*</code>, <code>TL SG2*</code>, <code>TLSG2*</code>, <code>TL-SG3*</code>, <code>TL SG3*</code>, <code>TLSG3*</code>, <code>TL-SX*</code>, <code>TL SX*</code>, <code>TLSX*</code>, <code>SG2*</code>, <code>SG3*</code></td>
+<td><code>snmp</code></td>
+<td>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica<br>Cada puerto: enlace, velocidad, tráfico y errores<br>Qué MAC está detrás de cada puerto, y los vecinos LLDP<br>PoE por puerto, si el switch lo tiene</td>
+<td>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe<br>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)<br>Adoptado por un controlador Omada: léelo a través del controlador<br>Los T1500G a T2600G solo ofrecen DES como privacidad de SNMPv3: DES es débil (mejor que el texto claro de v2c)</td>
+<td>Todavía no</td>
+<td><a href="tp-link.html#jetstream">guía</a></td>
+</tr>
+<tr>
+<td>TP-Link</td>
+<td>Omada controller (software, OC hardware controller or gateway)</td>
+<td><code>Omada*</code>, <code>OC*</code>, <code>ER*</code></td>
+<td><code>omada</code></td>
+<td>Clientes, con su AP o puerto y su señal<br>Los APs, switches y gateways que maneja el controlador</td>
+<td>El rol Viewer conserva una escritura: «statics», su propia vista de estadísticas<br>En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante</td>
+<td>el software del fabricante (VM o contenedor) (Omada Network Application 6.3.0.112, in a VM: token, Viewer role and site (nothing adopted)), Tonatiuh 0.4</td>
+<td><a href="tp-link.html#omada">guía</a></td>
+</tr>
+<tr>
+<td>TP-Link</td>
+<td>Easy Smart switches</td>
+<td><code>TL-SG1*E</code>, <code>TL SG1*E</code>, <code>TLSG1*E</code>, <code>TL-SG1*PE</code>, <code>TL SG1*PE</code>, <code>TLSG1*PE</code></td>
+<td>solo descubrimiento</td>
+<td>Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia<br>Si responde, y desde cuándo</td>
+<td>Sus puertos y tráfico: no tiene SNMP y su utilidad no es una interfaz que Tonatiuh pueda leer</td>
+<td>Todavía no</td>
+<td><a href="tp-link.html#easy-smart">guía</a></td>
+</tr>
+<tr>
+<td>TP-Link</td>
+<td>Deco mesh</td>
+<td><code>Deco*</code></td>
+<td>solo descubrimiento</td>
+<td>Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia<br>Si responde, y desde cuándo</td>
+<td>Sus clientes, puertos y tráfico: solo tiene app en la nube, sin interfaz local que Tonatiuh pueda leer</td>
+<td>Todavía no</td>
+<td><a href="tp-link.html#deco">guía</a></td>
+</tr>
+<tr>
+<td>TP-Link</td>
+<td>Tapo cameras</td>
+<td><code>Tapo C*</code>, <code>C[1-5][0-9][0-9]</code>, <code>C[1-5][0-9][0-9][A-Z]*</code></td>
+<td><code>tapo</code></td>
+<td>El video en vivo, por RTSP<br>Si responde</td>
+<td>La versión (habría que abrirle sesión)</td>
+<td>Todavía no</td>
+<td><a href="cameras.html#tapo">guía</a></td>
+</tr>
+<tr>
+<td>Netgear</td>
+<td>Plus switches</td>
+<td><code>GS1*E</code>, <code>GS3*E</code>, <code>GS1*EP</code>, <code>GS3*EP</code>, <code>GS3*EPP</code>, <code>GS1*PE</code>, <code>GS1*EMX</code>, <code>JGS5*E</code>, <code>JGS5*PE</code></td>
+<td>solo descubrimiento</td>
+<td>Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia<br>Si responde, y desde cuándo</td>
+<td>Sus puertos y tráfico: los switches Plus no tienen SNMP</td>
+<td>Todavía no</td>
+<td><a href="netgear.html#plus">guía</a></td>
+</tr>
+<tr>
+<td>Netgear</td>
+<td>Smart and managed switches</td>
+<td><code>GS1*T*</code>, <code>GS3*T*</code>, <code>GS5*T*</code>, <code>GS7*T*</code>, <code>GSM*</code>, <code>GC*</code>, <code>M4*</code>, <code>MS5*</code>, <code>XS7*T*</code></td>
+<td><code>snmp</code></td>
+<td>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica<br>Cada puerto: enlace, velocidad, tráfico y errores<br>Qué MAC está detrás de cada puerto, y los vecinos LLDP<br>PoE por puerto, si el switch lo tiene</td>
+<td>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe<br>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)</td>
+<td>Todavía no</td>
+<td><a href="netgear.html#managed-switches">guía</a></td>
+</tr>
+<tr>
+<td>Netgear</td>
+<td>Nighthawk and Orbi routers</td>
+<td><code>R6*</code>, <code>R7*</code>, <code>R8*</code>, <code>RAX*</code>, <code>RBR*</code>, <code>RBK*</code>, <code>RBE*</code></td>
+<td><code>netgear</code></td>
+<td>Equipos conectados, con su nombre y dirección<br>Su modelo y versión de firmware</td>
+<td>Qué modelos y firmware responden: cambia con cada uno<br>No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer<br>Por http su inicio de sesión manda la contraseña de administrador sin cifrar: usa https donde el router lo tenga</td>
+<td>Todavía no</td>
+<td><a href="netgear.html#nighthawk-orbi">guía</a></td>
+</tr>
+<tr>
+<td>MikroTik</td>
+<td>RouterOS 7 (routers, CHR and CRS in router mode)</td>
+<td><code>*</code></td>
+<td><code>mikrotik</code></td>
+<td>Arrendamientos DHCP e interfaces<br>Clientes Wi-Fi y de CAPsMAN<br>Su nombre, modelo, versión y tiempo encendido</td>
+<td>RouterOS 6: no tiene API REST<br>Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)</td>
+<td>el software del fabricante (VM o contenedor) (RouterOS 7.25.3 (CHR, in a VM)), Tonatiuh 0.4</td>
+<td><a href="mikrotik.html#routeros">guía</a></td>
+</tr>
+<tr>
+<td>Ubiquiti</td>
+<td>EdgeSwitch and standalone switches (SNMP)</td>
+<td><code>ES-*</code>, <code>ES *</code>, <code>EdgeSwitch*</code>, <code>Edge Switch*</code>, <code>USW-*</code>, <code>USW *</code>, <code>USW[0-9]*</code></td>
+<td><code>snmp</code></td>
+<td>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica<br>Cada puerto: enlace, velocidad, tráfico y errores<br>Qué MAC está detrás de cada puerto, y los vecinos LLDP<br>PoE por puerto, si el switch lo tiene</td>
+<td>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe<br>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)<br>Adoptado por UniFi: léelo a través del controlador</td>
+<td>Todavía no</td>
+<td><a href="ubiquiti.html#snmp">guía</a></td>
+</tr>
+<tr>
+<td>Ubiquiti</td>
+<td>UniFi Network (application or console)</td>
+<td><code>*</code></td>
+<td><code>unifi</code></td>
+<td>Clientes, con su AP o puerto del switch<br>Los APs, los switches y sus puertos</td>
+<td>En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante<br>Consolas UniFi OS (Cloud Key, Dream Machine, UniFi OS Server): se leen en /api/auth/login y /proxy/network, según descripciones públicas; aún sin verificar<br>Instalaciones de Ubiquiti solo en la nube (sin consola local)</td>
+<td>el software del fabricante (VM o contenedor) (UniFi Network 10.6.109 application, in a VM: login, role and site (nothing adopted)), Tonatiuh 0.4</td>
+<td><a href="ubiquiti.html#unifi">guía</a></td>
+</tr>
+<tr>
+<td>OpenWrt</td>
+<td>OpenWrt routers</td>
+<td><code>*</code></td>
+<td><code>openwrt</code></td>
+<td>Clientes DHCP<br>Clientes Wi-Fi con su señal<br>Interfaces y sistema</td>
+<td>Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)<br>Sin la ACL de rpcd para el usuario de Tonatiuh, no ve nada</td>
+<td>el software del fabricante (VM o contenedor) (OpenWrt 25.12.6 (x86-64, in a VM)), Tonatiuh 0.4</td>
+<td><a href="openwrt.html#openwrt">guía</a></td>
+</tr>
+<tr>
+<td>GL.iNet</td>
+<td>GL.iNet routers (OpenWrt inside)</td>
+<td><code>GL-*</code>, <code>GL *</code>, <code>GL.iNet *</code>, <code>GLiNet *</code></td>
+<td><code>openwrt</code></td>
+<td>Lo mismo que OpenWrt: clientes DHCP y Wi-Fi, interfaces y sistema</td>
+<td>Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)<br>Solo por la interfaz de OpenWrt (LuCI/ubus), no por la página propia de GL.iNet</td>
+<td>Todavía no</td>
+<td><a href="openwrt.html#glinet">guía</a></td>
+</tr>
+<tr>
+<td>OPNsense</td>
+<td>OPNsense firewalls</td>
+<td><code>*</code></td>
+<td><code>opnsense</code></td>
+<td>Arrendamientos DHCP (Dnsmasq)<br>Interfaces con su estado y velocidad, la WAN incluida</td>
+<td>No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq<br>Las tasas de tráfico y el estado de los gateways: fuera de los privilegios de la guía</td>
+<td>el software del fabricante (VM o contenedor) (OPNsense 26.7 (nano image, in a VM)), Tonatiuh 0.4</td>
+<td><a href="opnsense.html#opnsense">guía</a></td>
+</tr>
+<tr>
+<td>AVM</td>
+<td>FRITZ!Box</td>
+<td><code>FRITZ!Box *</code>, <code>FRITZ!Box*</code>, <code>FritzBox *</code>, <code>FritzBox*</code>, <code>Fritz Box *</code>, <code>Fritz!Box *</code></td>
+<td><code>tr064</code></td>
+<td>Equipos conectados<br>La WAN y su tráfico</td>
+<td>Los FRITZ!Repeater y los detalles de la malla</td>
+<td>Todavía no</td>
+<td><a href="fritzbox.html#fritzbox">guía</a></td>
+</tr>
+<tr>
+<td>cualquiera</td>
+<td>Provider routers with TR-064</td>
+<td><code>*</code></td>
+<td><code>tr064</code></td>
+<td>Equipos conectados<br>La WAN y su tráfico</td>
+<td>Si el tuyo responde: muchos proveedores apagan TR-064</td>
+<td>Todavía no</td>
+<td><a href="fritzbox.html#other-tr064">guía</a></td>
+</tr>
+<tr>
+<td>D-Link</td>
+<td>DGS smart and managed switches</td>
+<td><code>DGS-*</code>, <code>DGS *</code>, <code>DGS[0-9]*</code></td>
+<td><code>snmp</code></td>
+<td>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica<br>Cada puerto: enlace, velocidad, tráfico y errores<br>Qué MAC está detrás de cada puerto, y los vecinos LLDP<br>PoE por puerto, si el switch lo tiene</td>
+<td>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe<br>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)</td>
+<td>Todavía no</td>
+<td><a href="other.html#d-link">guía</a></td>
+</tr>
+<tr>
+<td>Zyxel</td>
+<td>GS and XGS smart and managed switches</td>
+<td><code>GS1*</code>, <code>GS2*</code>, <code>XGS*</code>, <code>XS*</code></td>
+<td><code>snmp</code></td>
+<td>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica<br>Cada puerto: enlace, velocidad, tráfico y errores<br>Qué MAC está detrás de cada puerto, y los vecinos LLDP<br>PoE por puerto, si el switch lo tiene</td>
+<td>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe<br>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)</td>
+<td>Todavía no</td>
+<td><a href="other.html#zyxel">guía</a></td>
+</tr>
+<tr>
+<td>HPE Aruba</td>
+<td>Aruba Instant On, ProCurve and CX switches</td>
+<td><code>*</code></td>
+<td><code>snmp</code></td>
+<td>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica<br>Cada puerto: enlace, velocidad, tráfico y errores<br>Qué MAC está detrás de cada puerto, y los vecinos LLDP<br>PoE por puerto, si el switch lo tiene</td>
+<td>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe<br>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)</td>
+<td>Todavía no</td>
+<td><a href="other.html#hpe-aruba">guía</a></td>
+</tr>
+<tr>
+<td>Dahua</td>
+<td>DVRs and NVRs</td>
+<td><code>DH-*</code>, <code>DH *</code>, <code>XVR*</code>, <code>NVR*</code>, <code>HCVR*</code></td>
+<td><code>dahua</code></td>
+<td>El video en vivo de los canales 1 a 32, por RTSP</td>
+<td>La versión (nadie ha visto lo que responde)</td>
+<td>Todavía no</td>
+<td><a href="cameras.html#dahua">guía</a></td>
+</tr>
+<tr>
+<td>Hikvision</td>
+<td>Cameras and NVRs</td>
+<td><code>DS-*</code>, <code>DS *</code></td>
+<td><code>onvif</code></td>
+<td>El video en vivo, por ONVIF</td>
+<td>Los eventos de movimiento (pedirlos crea una suscripción en la cámara)</td>
+<td>Todavía no</td>
+<td><a href="cameras.html#hikvision">guía</a></td>
+</tr>
+<tr>
+<td>cualquiera</td>
+<td>ONVIF Profile S cameras</td>
+<td><code>*</code></td>
+<td><code>onvif</code></td>
+<td>La cámara, encontrada por WS-Discovery<br>Su modelo, versión y video en vivo</td>
+<td>Los eventos de movimiento (pedirlos crea una suscripción en la cámara)<br>Mover la cámara, el audio y los ajustes: no se tocan</td>
+<td>Todavía no</td>
+<td><a href="cameras.html#onvif">guía</a></td>
+</tr>
+<tr>
+<td>cualquiera</td>
+<td>RTSP cameras</td>
+<td><code>*</code></td>
+<td><code>rtsp</code></td>
+<td>El video en vivo</td>
+<td>Modelo y versión (RTSP no lo dice)</td>
+<td>Todavía no</td>
+<td><a href="cameras.html#rtsp">guía</a></td>
+</tr>
+<tr>
+<td>cualquiera</td>
+<td>Network printers (IPP)</td>
+<td><code>*</code></td>
+<td><code>ipp</code></td>
+<td>Estado, y niveles de tinta o tóner</td>
+<td>Los trabajos de impresión y su contenido: no se leen</td>
+<td>hardware real (a network printer), Tonatiuh 0.2</td>
+<td><a href="printers.html#ipp">guía</a></td>
+</tr>
+<tr>
+<td>Bambu Lab</td>
+<td>3D printers linked to a Bambu account</td>
+<td><code>X1*</code>, <code>P1*</code>, <code>A1*</code></td>
+<td><code>bambu</code></td>
+<td>Avance de la impresión, temperaturas y la vista previa del trabajo</td>
+<td>Va por el MQTT de la nube de Bambu, no por el modo LAN: sale a internet<br>El token de Bambu no separa leer de escribir: Tonatiuh solo lee con él, y la luz es su única escritura, por el ejecutor<br>La versión (habría que mandarle un comando)</td>
+<td>Todavía no</td>
+<td><a href="printers.html#bambu">guía</a></td>
+</tr>
+<tr>
+<td>cualquiera</td>
+<td>PCs and servers with an agent</td>
+<td><code>*</code></td>
+<td><code>agent</code></td>
+<td>CPU, memoria, discos, tiempo encendido, los servicios que elijas y parches pendientes</td>
+<td>Tonatiuh todavía no trae un agente: la PC necesita uno que publique lo que dice agents.yaml<br>Nada fuera de lo que dice agents.yaml: no ejecuta comandos</td>
+<td>Todavía no</td>
+<td><a href="pcs.html#agent">guía</a></td>
+</tr>
+<tr>
+<td>cualquiera</td>
+<td>Modems and routers with UPnP IGD</td>
+<td><code>*</code></td>
+<td><code>upnp</code></td>
+<td>Estado y tráfico de la WAN</td>
+<td>Los equipos conectados: UPnP no los lista</td>
+<td>hardware real (a home modem), Tonatiuh 0.2</td>
+<td><a href="other.html#upnp">guía</a></td>
+</tr>
+<tr>
+<td>cualquiera</td>
+<td>Devices that send syslog</td>
+<td><code>*</code></td>
+<td><code>syslog</code></td>
+<td>Sus mensajes de registro, conforme llegan</td>
+<td>Lo que no mandan</td>
+<td>Todavía no</td>
+<td><a href="other.html#syslog">guía</a></td>
+</tr>
+<tr>
+<td>Amazon</td>
+<td>eero mesh</td>
+<td><code>eero*</code></td>
+<td>solo descubrimiento</td>
+<td>Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia<br>Si responde, y desde cuándo</td>
+<td>Sus clientes, puertos y tráfico: solo tiene app en la nube, sin interfaz local que Tonatiuh pueda leer</td>
+<td>Todavía no</td>
+<td><a href="other.html#cloud-mesh">guía</a></td>
+</tr>
+<tr>
+<td>Google</td>
+<td>Google Wifi and Nest Wifi</td>
+<td><code>*Wifi*</code>, <code>*Wi-Fi*</code>, <code>*Wi Fi*</code></td>
+<td>solo descubrimiento</td>
+<td>Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia<br>Si responde, y desde cuándo</td>
+<td>Sus clientes, puertos y tráfico: solo tiene app en la nube, sin interfaz local que Tonatiuh pueda leer</td>
+<td>Todavía no</td>
+<td><a href="other.html#cloud-mesh">guía</a></td>
+</tr>
+<tr>
+<td>cualquiera</td>
+<td>Anything else</td>
+<td><code>*</code></td>
+<td>solo descubrimiento</td>
+<td>Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia<br>Si responde, y desde cuándo</td>
+<td>Sus puertos, clientes y tráfico: sin conector Tonatiuh solo ve lo que muestra la red</td>
+<td>hardware real (a home network (ARP, mDNS, SSDP and WS-Discovery)), Tonatiuh 0.2</td>
+<td><a href="other.html#anything-else">guía</a></td>
+</tr>
+</tbody></table>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../devices/index.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Un switch administrable · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="index.html">Tutoriales</a></li><li><a href="../devices/index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="un-switch-administrable">Un switch administrable</h1>
+<p><em>English: <a href="../../tutorials/managed-switch.html">../../tutorials/managed-switch.md</a></em></p>
+<p>Un switch administrable (o «inteligente») sabe lo que ningún otro equipo sabe: en qué puerto está conectado cada equipo, cuánto tráfico pasa por cada puerto, los errores y el PoE. Casi todos se leen por <strong>SNMP</strong>.</p>
+<h2 id="1-encuentra-la-guía-de-tu-switch">1. Encuentra la guía de tu switch</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Tu switch</th>
+<th>Guía</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Cisco Catalyst con IOS</td>
+<td><a href="../devices/cisco.html#ios-switches">Switches IOS</a></td>
+</tr>
+<tr>
+<td>Cisco Small Business, CBS</td>
+<td><a href="../devices/cisco.html#small-business">Small Business</a></td>
+</tr>
+<tr>
+<td>TP-Link JetStream, Omada (sueltos)</td>
+<td><a href="../devices/tp-link.html#jetstream">JetStream</a></td>
+</tr>
+<tr>
+<td>Netgear inteligentes y administrables</td>
+<td><a href="../devices/netgear.html#managed-switches">Switches administrables</a></td>
+</tr>
+<tr>
+<td>Ubiquiti EdgeSwitch y sueltos</td>
+<td><a href="../devices/ubiquiti.html#snmp">SNMP</a></td>
+</tr>
+<tr>
+<td>D-Link DGS</td>
+<td><a href="../devices/other.html#d-link">D-Link</a></td>
+</tr>
+<tr>
+<td>Zyxel GS, XGS</td>
+<td><a href="../devices/other.html#zyxel">Zyxel</a></td>
+</tr>
+<tr>
+<td>HPE Aruba</td>
+<td><a href="../devices/other.html#hpe-aruba">HPE Aruba</a></td>
+</tr>
+<tr>
+<td>TP-Link Easy Smart, Netgear Plus</td>
+<td><a href="../devices/tp-link.html#easy-smart">Easy Smart</a>, <a href="../devices/netgear.html#plus">Plus</a>: solo por descubrimiento</td>
+</tr>
+</tbody></table>
+<h2 id="2-crea-el-usuario-snmp-de-solo-lectura">2. Crea el usuario SNMP de solo lectura</h2>
+<p>Hazlo en el switch, siguiendo tu guía. En corto (<a href="../devices/other.html#snmp-switches-the-common-setup">la configuración común</a>):</p>
+<ol>
+<li>Activa SNMP v3 con un usuario de solo lectura, por ejemplo <code>tonatiuh-ro</code>, nivel de seguridad authPriv (SHA o SHA-256, y AES).</li>
+<li>Solo si el switch no tiene v3: v2c con una comunidad de solo lectura. Viaja en texto claro.</li>
+<li>Permite SNMP solo desde la dirección de Tonatiuh.</li>
+</ol>
+<h2 id="3-agrégalo-en-tonatiuh">3. Agrégalo en Tonatiuh</h2>
+<ol>
+<li>En «Agregar aparato», busca la marca o el modelo de tu switch y elígelo.</li>
+<li>Presiona <strong>Configurar la conexión</strong>. Escribe la dirección del switch (por ejemplo <code>192.0.2.2</code>), la versión (v3 o v2c) y el nombre y las contraseñas del usuario (o la comunidad).</li>
+<li>Presiona <strong>«Probar conexión»</strong>. Si falla con v3, revisa que la autenticación y la privacidad coincidan con lo que pusiste en el switch.</li>
+<li>Guarda.</li>
+</ol>
+<p><img src="../../img/tutorials/es/managed-switch-ports.png" alt="La pantalla Switch con el enlace, la velocidad y el tráfico de cada puerto"></p>
+<p>En un minuto la pantalla <strong>Switch</strong> muestra cada puerto: enlace, velocidad, tráfico y errores, y qué equipo está detrás. Si el switch tiene PoE, la pantalla <strong>Energía</strong> muestra el estado PoE de cada puerto. Lo que un modelo deja fuera (algunos no publican PoE, temperatura ni LLDP) se dice en su ficha, nunca se muestra como cero.</p>
+<p>Un switch no sabe quién está en el Wi-Fi: para eso, mira <a href="aps-or-controller.html">puntos de acceso o un controlador Wi-Fi</a>.</p>
+<p>Sigue: <a href="aps-or-controller.html">puntos de acceso o un controlador Wi-Fi</a>.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../tutorials/managed-switch.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

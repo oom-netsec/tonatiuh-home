@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>AVM FRITZ!Box and TR-064 routers · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="avm-fritzbox-and-tr-064-routers">AVM FRITZ!Box and TR-064 routers</h1>
+<p><em>Español: <a href="../es/devices/fritzbox.html">es/devices/fritzbox.md</a></em></p>
+<p>TR-064 is a standard local interface that some routers offer to apps on the home network. Tonatiuh reads it with the <strong>tr064</strong> connector.</p>
+<h2 id="fritzbox">FRITZ!Box</h2>
+<p>AVM FRITZ!Box routers, read over TR-064 by the <strong>tr064</strong> connector.</p>
+<p><strong>Status:</strong> the tr064 connector is available in «Add device». It was built from the public specification only, with no recorded responses, so it is not verified yet.</p>
+<h3 id="create-the-read-only-user">Create the read-only user</h3>
+<ol>
+<li>Turn on «Permit access for apps» (TR-064). In the FRITZ!Box page, go to <strong>Home Network → Network → Network Settings</strong>, click <strong>Change Advanced Network Settings</strong>, and tick <strong>Permit access for apps</strong> on the <strong>Access Settings in the Home Network</strong> tab, then <strong>Apply</strong> (per AVM docs for FRITZ!OS 8.51 on the FRITZ!Box 7590).</li>
+<li>Create a FRITZ!Box user for Tonatiuh. In <strong>System → FRITZ!Box Users</strong>, add a user <code>tonatiuh-ro</code> with <code>&lt;a long random password&gt;</code>, leave <strong>Access from the internet allowed</strong> off, and first try with <strong>FRITZ!Box settings</strong> unticked (per AVM docs for FRITZ!OS 8.51 on the FRITZ!Box 7590).
+Not yet confirmed: TR-064 may need the «FRITZ!Box Settings» right, and with it the account is no longer read-only. With that right the user can change the FRITZ!Box&#39;s settings; Tonatiuh still only reads, but the account itself is not read-only. Tick it only if «Test connection» fails without it, and only if you accept that.</li>
+<li>In «Add device», fill in its address and that user, then press «Test connection».</li>
+</ol>
+<h3 id="what-you-will-see">What you will see</h3>
+<ul>
+<li>Connected devices</li>
+<li>WAN and its traffic</li>
+</ul>
+<h3 id="what-you-wont-see">What you won&#39;t see</h3>
+<ul>
+<li>FRITZ!Repeater and mesh details</li>
+</ul>
+<p><a id="other-tr064"></a></p>
+<h2 id="other-tr-064-routers">Other TR-064 routers</h2>
+<p>Provider routers (from your internet company) that offer TR-064. They are read by the same <strong>tr064</strong> connector.</p>
+<p><strong>Status:</strong> the tr064 connector is available in «Add device». It was built from the public specification only, with no recorded responses, so it is not verified yet on any router.</p>
+<h3 id="set-it-up">Set it up</h3>
+<ol>
+<li>Check in the router&#39;s page whether TR-064 can be turned on. It may be called TR-064, &quot;access for applications&quot; or &quot;home network apps&quot; (not yet confirmed). If there is no such option, your provider has it off and Tonatiuh cannot read the router this way (not yet confirmed).</li>
+<li>If the router lets you create users, create one without the right to change settings; otherwise the least-privilege option is the router&#39;s own password, used only to read. As on the FRITZ!Box, TR-064 may need a settings right (not yet confirmed), and with it the account is no longer read-only.</li>
+<li>In «Add device», fill in its address and the read-only user, then press «Test connection».</li>
+</ol>
+<h3 id="what-you-will-see-1">What you will see</h3>
+<ul>
+<li>Connected devices</li>
+<li>WAN and its traffic</li>
+</ul>
+<h3 id="what-you-wont-see-1">What you won&#39;t see</h3>
+<ul>
+<li>Whether yours answers: many providers turn TR-064 off</li>
+</ul>
+<p>If yours does not answer TR-064, the <a href="other.html#upnp">UPnP</a> guide may still show its WAN state and traffic.</p>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your model works (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the brand, model and firmware (FRITZ!OS) version, and what Tonatiuh showed. Never paste IP addresses, MAC addresses, serial numbers or passwords.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/fritzbox.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

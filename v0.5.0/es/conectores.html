@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Cómo agregar un conector · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../es/index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="index.html">Inicio</a></li><li><a href="instalacion.html">Instalar</a></li><li><a href="usuario.html">Guía</a></li><li><a href="tutorials/index.html">Tutoriales</a></li><li><a href="devices/index.html">Aparatos</a></li><li><a href="conectores.html" aria-current="page">Conectores</a></li><li><a href="agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="cómo-agregar-un-conector">Cómo agregar un conector</h1>
+<p><em>English: <a href="../connectors.html">../connectors.md</a></em></p>
+<p>Todo lo que Tonatiuh lee, descubre o escribe pasa por un <strong>conector</strong>. La lista es cerrada y se compila dentro: no hay conectores cargados en caliente ni de terceros. Agregar uno es un PR que toca el contrato, el recolector, el núcleo, el catálogo de aparatos y sus pruebas.</p>
+<p>Desde 0.4 el código y el contrato están en inglés: el <em>collector</em> (recolector) lee los aparatos, el <em>core</em> (núcleo) lleva la API, el inventario y el historial, y el <em>executor</em> (ejecutor) es el único que escribe. Si te encuentras un nombre viejo en español (<code>recolector</code>, <code>noSabe</code>, <code>conectores.yaml</code>…), <a href="../glossary.html">glossary.md</a> dice cuál es su nombre en inglés.</p>
+<p>Esta guía usa como ejemplo un conector real del repo, <strong><code>ipp</code></strong>: lee el estado y las tintas de una impresora por IPP (RFC 8011). Es chico, solo lee y no tiene secretos.</p>
+<h2 id="1-las-reglas-que-no-cambian">1. Las reglas que no cambian</h2>
+<ul>
+<li><strong>Leer no escribe.</strong> El recolector solo lee. Escribir es solo del <strong>ejecutor</strong>, con una lista cerrada, PIN y bitácora (ver §9).</li>
+<li><strong>Sin su bloque en la configuración, apagado.</strong> Solo <code>discovery</code>, <code>host</code>, <code>probes</code> e <code>internet</code> corren de fábrica (y <code>speedtest</code>, según el primer arranque). Ningún otro sale a internet sin su bloque.</li>
+<li><strong>Un conector a medias no tumba a los demás.</strong> Con el bloque incompleto queda <code>incomplete</code> y dice qué le falta; los demás arrancan igual.</li>
+<li><strong>Lo que no sabe se dice.</strong> Lo que no se leyó es «no se sabe» (<code>null</code>), nunca un cero. Cada conector declara en <code>unknowns</code> lo que no puede saber.</li>
+<li><strong>Descubrir solo propone.</strong> Lo nuevo va a «por aprobar», nunca al inventario solo.</li>
+<li><strong>Nunca se promete más de lo probado.</strong> Su entrada en el catálogo de aparatos dice <code>verified</code> solo después de una prueba real (§7).</li>
+<li><strong>Las reglas completas</strong> están al principio de <code>contract/connectors.yaml</code>.</li>
+</ul>
+<h2 id="2-el-bloque-en-contractconnectorsyaml">2. El bloque en <code>contract/connectors.yaml</code></h2>
+<p>El contrato va primero. Este es el bloque de <code>ipp</code>:</p>
+<pre tabindex="0"><code class="language-yaml">  ipp:
+    version: 0.1.0
+    sources: [printer]
+    recognizes: [{brand: any, model: IPP (RFC 8011), how: configuration}]
+    configuration:
+      collector: {printer.url: &#39;url?&#39;, printer.ip: &#39;ip?&#39;}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 300}
+    unknowns:
+    - What the printer does not publish over IPP
+</code></pre>
+<p>Qué es cada campo:</p>
+<ul>
+<li><p><strong><code>sources</code></strong> (fuentes): los ids de fuente que llena. Una fuente es de un solo conector, salvo <code>cameras</code>.</p>
+</li>
+<li><p><strong><code>recognizes</code></strong> (reconoce): qué aparatos entiende. <code>how</code> es uno de estos:</p>
+<ul>
+<li><code>configuration</code>: su dirección está en la configuración;</li>
+<li><code>inventory</code>: el tipo de flujo del aparato;</li>
+<li><code>own</code>: la máquina misma o la red.</li>
+</ul>
+</li>
+<li><p><strong><code>configuration</code></strong>: por servicio (<code>collector</code> y, si escribe, <code>executor</code>), el campo y su tipo. Los tipos son <code>ip</code>, <code>port</code>, <code>url</code>, <code>fingerprint</code>, <code>address</code>, <code>path</code>, <code>text</code>, <code>mac</code>, <code>fields</code>, <code>list</code>, <code>map</code> y <code>yes</code>. Con <code>?</code> al final es opcional; sin <code>?</code> es obligatorio, y si falta el conector queda <code>incomplete</code>.</p>
+</li>
+<li><p><strong><code>secrets</code></strong> (secretos): los <strong>nombres</strong> de los secretos por servicio (<code>MAYUSCULAS_CON_GUION_BAJO</code>, <code>?</code> si es opcional). Los secretos se nombran, nunca se enseñan: ni en la API, ni en los logs, ni en la bitácora.</p>
+</li>
+<li><p><strong><code>limit</code></strong> (tope):</p>
+<ul>
+<li><code>readingKb</code> es la entrega más grande que se acepta; una de más se descarta y el estado lo dice.</li>
+<li><code>minIntervalS</code> es lo más seguido que entrega.</li>
+<li>Pon <code>readingKb</code> en 512 salvo que midas otra cosa (<code>largestKb</code> en <code>GET /settings/connectors</code> dice cuánto entrega de verdad).</li>
+</ul>
+</li>
+<li><p><strong><code>unknowns</code></strong> (lo que no sabe): frases cortas de lo que no sabe. Cada una lleva su texto en <code>contract/texts/en.yaml</code> (la misma frase, igualita) y <code>es.yaml</code> con la clave <code>connector.unknowns.&lt;id&gt;.&lt;n&gt;</code> (los guiones del id pasan a <code>_</code>):</p>
+<pre tabindex="0"><code class="language-yaml">connector.unknowns.ipp.0: &quot;What the printer does not publish over IPP&quot;                     # en.yaml
+connector.unknowns.ipp.0: {data: {}, text: &quot;Lo que la impresora no publica por IPP&quot;}     # es.yaml
+</code></pre>
+</li>
+<li><p><strong><code>writes</code></strong> y <strong><code>discovers</code></strong>: solo si escribe (§9) o descubre (<code>macs</code> o <code>ws-discovery</code>).</p>
+</li>
+</ul>
+<p>Si el conector trae datos nuevos para la interfaz, súmalos también a <code>contract/openapi.yaml</code>, con su ejemplo en <code>contract/examples/&lt;operationId&gt;.json</code>. <code>ipp</code> se ve en <code>GET /devices/printer</code>. Las reglas del contrato están en <code>contract/README.md</code>.</p>
+<p>Comprueba el contrato:</p>
+<pre tabindex="0"><code class="language-bash">cd release/contract &amp;&amp; npm ci &amp;&amp; npm test &amp;&amp; npm run generate
+</code></pre>
+<pre tabindex="0"><code class="language-bash">backend/generate.sh
+</code></pre>
+<p><code>generate.sh</code> copia <code>connectors.yaml</code> y <code>devices.yaml</code> dentro del backend y regenera <code>internal/api/api.gen.go</code>.</p>
+<h2 id="3-el-paquete-en-go">3. El paquete en Go</h2>
+<p>El código de un conector vive en su paquete, debajo de <code>backend/internal/modules/</code>. <code>ipp</code> está en <code>backend/internal/modules/home/printer.go</code>:</p>
+<pre tabindex="0"><code class="language-go">// Printer over IPP (RFC 8011): a single request, Get-Printer-Attributes. It doesn&#39;t print or change anything.
+type Printer struct {
+	URL string // http://&lt;ip&gt;:631/ipp/print
+	IP  string
+	H   *http.Client
+}
+
+func (i Printer) Read(ctx context.Context, _ reading.Orders) (any, error) { … }
+</code></pre>
+<p>Un conector entrega por una de dos vías (<code>backend/internal/collector/engine.go</code>, <code>Module</code>):</p>
+<ul>
+<li><strong><code>Read</code></strong> (leer): el recolector lo llama cada <code>Every</code> y entrega lo que devuelve. Es lo normal: SNMP, HTTP o IPP.</li>
+<li><strong><code>Run</code></strong> (correr): para lo que llega solo (MQTT, syslog). Corre hasta que se cancela el contexto y entrega con <code>deliver(data, err)</code>.</li>
+</ul>
+<p>Lo que devuelve es un tipo de <code>backend/internal/reading</code>; para <code>ipp</code>, <code>reading.PrinterData</code>. Si tu conector trae datos nuevos:</p>
+<ol>
+<li>agrega la constante de la fuente (<code>reading.Printer = &quot;printer&quot;</code>) y su tipo <code>…Data</code> en <code>reading.go</code>;</li>
+<li>en <code>backend/internal/live/live.go</code>, agrega la fuente a la lista que acepta <code>Receive</code> y un <code>case</code> que la guarde en la foto (<code>f.Printer</code>);</li>
+<li>en <code>backend/internal/server</code>, contesta su ruta del contrato desde la foto (<code>Server.Printer</code>).</li>
+</ol>
+<p>Reglas del paquete:</p>
+<ul>
+<li>Ponle <strong>tope de tiempo</strong> a todo (el <code>http.Client</code> lleva <code>Timeout</code>) y <strong>tope de tamaño</strong> a lo que lee (<code>io.LimitReader</code>). <code>ipp</code> lee a lo más 256 KB.</li>
+<li>Un error se devuelve, no se esconde: el motor lo pone en el estado del conector. Un pánico se atrapa y se reintenta con espera creciente.</li>
+<li>Nunca pongas un secreto en un error ni en un log.</li>
+</ul>
+<h2 id="4-cómo-se-registra">4. Cómo se registra</h2>
+<p>En <code>backend/cmd/collector/main.go</code>:</p>
+<ol>
+<li><p><strong>Su bloque en <code>config</code></strong>, con los mismos nombres que en <code>connectors.yaml</code>:</p>
+<pre tabindex="0"><code class="language-go">Printer *struct {
+ IP  string `json:&quot;ip&quot;`
+ URL string `json:&quot;url&quot;`
+} `json:&quot;printer&quot;`
+</code></pre>
+</li>
+<li><p><strong>Su armador en <code>builders</code></strong>, que dice cuándo está presente (hay bloque) y cómo arma sus módulos:</p>
+<pre tabindex="0"><code class="language-go">&quot;ipp&quot;: {func(c config) bool { return c.Printer != nil }, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+ x := c.Printer
+ return []collector.Module{{Source: reading.Printer, Every: 5 * time.Minute, Limit: 20 * time.Second,
+     Read: home.Printer{URL: x.URL, IP: x.IP, H: web(15 * time.Second)}.Read}}, nil
+}},
+</code></pre>
+<p>Los secretos llegan en el mapa <code>s</code> por su nombre (<code>s[&quot;SW_USER&quot;]</code>). Un <code>logging.Secret</code> se oculta solo al imprimirse, registrarse o serializarse; <code>.Value()</code> se usa solo al momento de autenticarse.</p>
+</li>
+<li><p><strong>Su id en <code>order</code></strong>, la lista de todos los conectores. La prueba <code>TestEveryModuleCarriesOfItsConnector</code> exige que sea la misma de <code>connectors.yaml</code>.</p>
+</li>
+</ol>
+<p>El motor le pone a cada módulo su <code>Connector</code>, su <code>ReadingKb</code> y su <code>Min</code>, sacados de <code>connectors.yaml</code>; no los repitas.</p>
+<p>Quien instala lo enciende con su bloque: en «Agregar aparato» (el núcleo lo guarda en <code>settings/connectors.json</code>), o a mano en <code>collector.json</code>:</p>
+<pre tabindex="0"><code class="language-json">&quot;printer&quot;: {&quot;ip&quot;: &quot;192.0.2.6&quot;, &quot;url&quot;: &quot;http://192.0.2.6:631/ipp/print&quot;}
+</code></pre>
+<h2 id="5-su-simulador">5. Su simulador</h2>
+<p>Cada conector se prueba contra un aparato de mentira, nunca contra uno real:</p>
+<ul>
+<li><strong>Lo chico, en la misma prueba, con <code>httptest</code>.</strong> <code>ipp</code> arma una respuesta IPP de verdad (<code>ippResponse</code> en <code>backend/internal/modules/home/home_test.go</code>) y la sirve con <code>httptest.NewServer</code>.</li>
+<li><strong>Lo grande, en su propio paquete <code>fake…</code></strong>, que también usan las pruebas de punta a punta. Ejemplos: <code>internal/snmp/fakeagent</code> (un switch por SNMPv3), <code>internal/controller/fakeewc</code> (el controlador Wi-Fi) e <code>internal/modules/tplink/faketplink</code>.</li>
+</ul>
+<p>Para la prueba real con el compose, <code>release/tests</code> trae simuladores de red. Si tu aparato hace falta ahí, se coordina con Release.</p>
+<p>Los datos de los simuladores y de los ejemplos usan solo direcciones de documentación: IP <code>192.0.2.0/24</code>, <code>198.51.100.0/24</code> y <code>203.0.113.0/24</code>, y MAC <code>00:00:5e:00:53:xx</code>. El guardián (<code>release/guardian/guardian.sh</code>) rechaza cualquier otra.</p>
+<h2 id="6-sus-pruebas">6. Sus pruebas</h2>
+<p>Escribe la prueba primero; tiene que fallar antes del código. Como mínimo:</p>
+<ul>
+<li><strong>La lectura buena</strong> contra el simulador: <code>TestPrinter</code> comprueba estado, tintas y versión.</li>
+<li><strong>Lo malo</strong>: respuesta vacía, cortada, de otro tipo o con un código HTTP de error. Cada una devuelve un error, nunca datos a medias.</li>
+<li><strong>Lo que no sabe</strong>: un nivel de tinta desconocido sale <code>nil</code>, no <code>0</code>.</li>
+<li><strong>Un fuzz</strong> si interpretas un formato binario o de texto (<code>FuzzIpp</code>).</li>
+<li><strong>Que solo lee</strong>: el simulador rechaza cualquier petición que no sea la de leer.</li>
+</ul>
+<p>Y corre todo:</p>
+<pre tabindex="0"><code class="language-bash">backend/green.sh
+</code></pre>
+<p>Pasa el contrato, comprueba que los generadores estén al día y corre <code>go vet</code>, <code>go test ./...</code> y el guardián. También corre <code>TestEveryModuleCarriesOfItsConnector</code>, que revisa que cada módulo lleve la fuente, el tope y el mínimo de su conector; la prueba del contrato que revisa que cada frase de <code>unknowns</code> tenga su texto en los dos idiomas; y <code>TestCatalogFollowsTheContract</code> (§7).</p>
+<h2 id="7-su-entrada-en-el-catálogo-de-aparatos">7. Su entrada en el catálogo de aparatos</h2>
+<p>La gente llega a un conector por el aparato que tiene. <code>contract/devices.yaml</code> es el catálogo que busca «Agregar aparato» (<code>GET /connectors/devices</code>): una entrada por marca y familia, con el conector que la lee. Un conector nuevo agrega ahí sus entradas:</p>
+<pre tabindex="0"><code class="language-yaml">  ipp_printer:
+    brand: &quot;any&quot;
+    family: &quot;Network printers (IPP)&quot;
+    models: [&quot;*&quot;]
+    connector: ipp
+    verified: {level: hardware, testedOn: &quot;a network printer&quot;, tonatiuh: &quot;0.2&quot;}
+    guide: docs/devices/printers.md#ipp
+    sees:
+    - &quot;State, and ink or toner levels&quot;
+    misses:
+    - &quot;Print jobs and their content: not read&quot;
+    steps:
+    - &quot;Make sure IPP is on (it usually is)&quot;
+    - &quot;In “Add device”, fill in its address, then press “Test connection”&quot;
+</code></pre>
+<ul>
+<li><strong><code>models</code></strong>: patrones glob, sin distinguir mayúsculas. Las familias de una marca no se enciman y su comodín <code>*</code> va después de ellas (<code>TestFirstMatchIsTheModelsFamily</code> lo revisa), así que la primera entrada que coincide es la familia del modelo.</li>
+<li><strong><code>guide</code></strong>: <code>docs/devices/&lt;archivo&gt;.md#&lt;ancla&gt;</code>. Escribe esa sección de la guía en inglés, y su copia en español con el mismo nombre de archivo en <code>docs/es/devices/</code> y la misma ancla. La guía dice paso a paso cómo crear el usuario de solo lectura.</li>
+<li><strong><code>sees</code></strong>, <strong><code>misses</code></strong> y <strong><code>steps</code></strong> (lo que se ve, lo que no y los pasos): cada frase va también en <code>contract/texts/en.yaml</code> (el mismo inglés) y <code>es.yaml</code>, con la clave <code>device.&lt;id&gt;.sees|misses|steps.&lt;i&gt;</code>.</li>
+<li><strong><code>verified</code></strong>: no lo pongas hasta que el aparato se haya probado de verdad. Se llena solo después de una prueba real, con el nivel (<code>hardware</code>, <code>vendor_software</code>, <code>recorded</code> o <code>community</code>), en qué se probó y con qué versión de Tonatiuh. Un conector que todavía no se compila va en <code>upcoming</code> y no tiene nada verificado.</li>
+</ul>
+<p><code>TestCatalogFollowsTheContract</code> (<code>backend/internal/devices/devices_test.go</code>) revisa todo esto, y que el catálogo no lleve direcciones.</p>
+<p>La matriz de compatibilidad, <code>docs/devices/README.md</code> (y <code>docs/es/devices/README.md</code>), se genera del catálogo con <code>release/device_matrix.py</code>. <strong>Nunca se edita a mano</strong>: se cambia el catálogo y se corre el guion. <code>release/device_matrix.py --check</code>, que corre el release, falla si la matriz está vieja o si falta en inglés o en español un ancla de guía del catálogo.</p>
+<h2 id="8-configuración-secretos-topes-y-unknowns-en-resumen">8. Configuración, secretos, topes y <code>unknowns</code>, en resumen</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Qué</th>
+<th>Dónde se declara</th>
+<th>Dónde se usa</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Campos de configuración</td>
+<td><code>connectors.yaml</code> → <code>configuration</code></td>
+<td><code>config</code> en <code>cmd/collector/main.go</code> (y <code>cmd/executor</code> si escribe)</td>
+</tr>
+<tr>
+<td>Secretos</td>
+<td><code>connectors.yaml</code> → <code>secrets</code> (solo nombres)</td>
+<td>El archivo de secretos de cada servicio (<code>NOMBRE=valor</code>, 0600); llegan como <code>logging.Secret</code></td>
+</tr>
+<tr>
+<td>Topes</td>
+<td><code>connectors.yaml</code> → <code>limit</code></td>
+<td>El motor los aplica solo</td>
+</tr>
+<tr>
+<td>Lo que no sabe</td>
+<td><code>connectors.yaml</code> → <code>unknowns</code></td>
+<td><code>GET /settings/connectors</code>, con su texto <code>connector.unknowns.&lt;id&gt;.&lt;n&gt;</code></td>
+</tr>
+<tr>
+<td>Qué aparatos lee</td>
+<td><code>devices.yaml</code> → sus entradas</td>
+<td>«Agregar aparato» y la matriz generada</td>
+</tr>
+</tbody></table>
+<p>Lo que falta se calcula solo del contrato: <code>GET /settings/connectors</code> dice <code>incomplete</code> con los <strong>nombres</strong> de los campos y secretos que faltan, nunca su valor.</p>
+<h2 id="9-si-el-conector-escribe">9. Si el conector escribe</h2>
+<p>Escribir es lo único peligroso, y tiene su propio camino:</p>
+<ol>
+<li><p><strong>Solo el ejecutor escribe.</strong> El recolector nunca tiene credenciales de escritura. El ejecutor escucha solo en un socket Unix, solo al núcleo, con peticiones firmadas (HMAC, <code>internal/signing</code>).</p>
+</li>
+<li><p><strong>Lista cerrada.</strong> Lo que puede hacer está en un archivo del contrato:</p>
+<ul>
+<li><code>actions.yaml</code> para los puertos del switch;</li>
+<li><code>templates.yaml</code> y <code>blocks.yaml</code>;</li>
+<li>o una sola cosa descrita en <code>writes:</code> de <code>connectors.yaml</code> (por ejemplo <code>light</code>, la luz de <code>bambu</code>).</li>
+</ul>
+<p>Declara en tu conector <code>writes: [&lt;lista&gt;]</code> y su <code>configuration</code> y <code>secrets</code> del <code>executor</code>. Nada fuera de la lista.</p>
+</li>
+<li><p><strong>PIN.</strong> Toda escritura pasa por una ruta con <code>x-pin: true</code> en <code>openapi.yaml</code>. El ejecutor verifica el PIN (5 fallos lo bloquean 15 minutos para todos) y responde 423 si está bloqueado.</p>
+</li>
+<li><p><strong>Bitácora.</strong> Cada escritura queda en la bitácora, con quién, desde dónde, qué y cómo terminó, aunque falle. El vocabulario está en <code>contract/texts/values.yaml</code> (<code>auditEntry.what</code>), y la prueba del contrato exige una entrada por cada acción y cada operación con PIN.</p>
+</li>
+<li><p><strong>Se relee.</strong> Después de escribir, se lee de vuelta para comprobar que quedó. Si no quedó, se dice; nunca se da por hecho.</p>
+</li>
+<li><p><strong>Protegidos.</strong> Los puertos que nunca se tocan, o solo con aviso, están en <code>protected.json</code> de cada instalación. El ejecutor los aplica antes de cualquier escritura.</p>
+</li>
+</ol>
+<p>Un conector que escribe necesita además su simulador <strong>con escritura</strong>: el <code>fakeagent</code> de SNMP registra cada escritura para que la prueba compruebe exactamente qué se cambió y qué no.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../connectors.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

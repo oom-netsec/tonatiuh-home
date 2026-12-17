@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Routers OpenWrt y GL.iNet · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="../tutorials/index.html">Tutoriales</a></li><li><a href="index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="routers-openwrt-y-glinet">Routers OpenWrt y GL.iNet</h1>
+<p><em>English: <a href="../../devices/openwrt.html">devices/openwrt.md</a></em></p>
+<p><a id="openwrt"></a></p>
+<h2 id="openwrt">OpenWrt</h2>
+<p>Routers con OpenWrt. Los lee el conector <strong>openwrt</strong> por ubus, a través del servidor web del router (<code>/ubus</code>, que atiende rpcd), con un usuario que una ACL de rpcd limita a una lista corta de lecturas.</p>
+<p><strong>Verificado:</strong> en el software del fabricante: OpenWrt 25.12.6 (x86-64, en una VM), Tonatiuh 0.4. El conector lo leyó en vivo en el laboratorio con un usuario de solo lectura por http simple. La ACL del laboratorio no era exactamente la de abajo: también dejaba <code>uci</code> <code>get</code> y <code>configs</code> sobre parte de la configuración, que el archivo de abajo deja fuera (mira <a href="#what-the-lab-found">Lo que encontró el laboratorio</a>). https, con la huella fijada, es la configuración recomendada, pero no es lo que corrió el laboratorio. Todavía no en un equipo real, y el Wi-Fi no está verificado (la VM no tiene radios).</p>
+<h3 id="crea-el-usuario-de-solo-lectura">Crea el usuario de solo lectura</h3>
+<ol>
+<li><p>Instala la ACL de solo lectura de rpcd de esta guía y crea su usuario. Entra al router por SSH y escribe este archivo como <code>/usr/share/rpcd/acl.d/tonatiuh-ro.json</code>:</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;tonatiuh-ro&quot;: {
+    &quot;description&quot;: &quot;Tonatiuh: read only&quot;,
+    &quot;read&quot;: {
+      &quot;ubus&quot;: {
+        &quot;system&quot;: [&quot;board&quot;, &quot;info&quot;],
+        &quot;luci-rpc&quot;: [&quot;getDHCPLeases&quot;, &quot;getNetworkDevices&quot;],
+        &quot;network.interface&quot;: [&quot;dump&quot;],
+        &quot;iwinfo&quot;: [&quot;devices&quot;, &quot;info&quot;, &quot;assoclist&quot;]
+      }
+    }
+  }
+}
+</code></pre>
+<p>Solo tiene una sección <code>read</code>: nada de <code>write</code> ni acceso a <code>uci</code>, así que el usuario no puede leer ni cambiar los archivos de configuración. Entrar (<code>session login</code>) no necesita renglón: rpcd lo permite a todos.</p>
+</li>
+<li><p>Crea el usuario y átalo a esa ACL. rpcd guarda un hash crypt de la contraseña y lo revisa con el <code>crypt()</code> del sistema, así que usa SHA-512 crypt: hazlo en cualquier computadora con OpenSSL, <code>openssl passwd -6 &#39;&lt;una contraseña larga y aleatoria&gt;&#39;</code>, y pega el resultado (empieza con <code>$6$</code>) abajo. Así lo armó el laboratorio, en OpenWrt 25.12.6. Nunca uses <code>-1</code> (MD5-crypt): el hash viaja en cada respaldo de la configuración, y MD5-crypt se rompe rápido.</p>
+<pre tabindex="0"><code class="language-sh">uci add rpcd login
+uci set rpcd.@login[-1].username=&#39;tonatiuh-ro&#39;
+uci set rpcd.@login[-1].password=&#39;&lt;el hash $6$…&gt;&#39;
+uci add_list rpcd.@login[-1].read=&#39;tonatiuh-ro&#39;
+uci commit rpcd
+/etc/init.d/rpcd restart
+</code></pre>
+</li>
+<li><p>En «Agregar aparato», escribe la dirección del router (por ejemplo <code>https://192.0.2.1</code>), el usuario de solo lectura <code>tonatiuh-ro</code> y su contraseña, y presiona «Probar conexión». Por https, «Probar conexión» muestra la huella del certificado que vio para que la fijes en el campo de la huella.</p>
+</li>
+</ol>
+<p><strong>Conserva la ACL al actualizar.</strong> Un sysupgrade conserva <code>/etc/config</code> (así que el usuario de <code>rpcd</code> se queda) pero, de fábrica, no los archivos de <code>/usr/share/rpcd/acl.d/</code>; después de actualizar, el usuario entraría y no leería nada (todavía sin confirmar). Para conservarla, agrega el archivo a la lista de archivos que conserva sysupgrade:</p>
+<pre tabindex="0"><code class="language-sh">echo /usr/share/rpcd/acl.d/tonatiuh-ro.json &gt;&gt; /etc/sysupgrade.conf
+</code></pre>
+<p>Una imagen normal de OpenWrt con LuCI ya trae lo necesario (<code>uhttpd</code> con ubus, y rpcd con sus objetos <code>luci-rpc</code> e <code>iwinfo</code>).</p>
+<h3 id="lo-que-verás">Lo que verás</h3>
+<ul>
+<li>Clientes DHCP</li>
+<li>Clientes Wi-Fi con su señal</li>
+<li>Interfaces y sistema</li>
+</ul>
+<h3 id="lo-que-no-verás">Lo que no verás</h3>
+<ul>
+<li>Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)</li>
+<li>Sin la ACL de rpcd para el usuario de Tonatiuh, no ve nada</li>
+</ul>
+<p><a id="what-the-lab-found"></a></p>
+<h3 id="lo-que-encontró-el-laboratorio">Lo que encontró el laboratorio</h3>
+<p>Con OpenWrt 25.12.6 (la imagen oficial x86-64) en una VM, un usuario limitado por una ACL de rpcd entró por ubus; respondieron <code>system board</code> y <code>network.interface dump</code>, el arrendamiento DHCP de un cliente simulado apareció en <code>luci-rpc getDHCPLeases</code>, e <code>iwinfo devices</code> respondió sin aparatos. Una escritura (<code>uci set</code>) fue rechazada con &quot;Access denied&quot;. La ACL del laboratorio también dejaba leer parte de la configuración por <code>uci</code>; el conector no lo necesita, así que el archivo de arriba lo deja fuera. Una VM no tiene radios Wi-Fi, así que no se pudieron mostrar clientes Wi-Fi (<code>iwinfo assoclist</code>).</p>
+<p><a id="glinet"></a></p>
+<h2 id="routers-glinet">Routers GL.iNet</h2>
+<p>Los routers GL.iNet (GL-…) llevan OpenWrt adentro. Los lee el mismo conector <strong>openwrt</strong>, por la interfaz de OpenWrt (LuCI y ubus), no por la página de administración propia de GL.iNet.</p>
+<p><strong>Estado:</strong> el conector openwrt ya está disponible en «Agregar aparato». No está verificado en GL.iNet: el laboratorio verificó la imagen oficial de OpenWrt, no el firmware de GL.iNet.</p>
+<h3 id="crea-el-usuario-de-solo-lectura-1">Crea el usuario de solo lectura</h3>
+<ol>
+<li>Activa los ajustes avanzados de OpenWrt (LuCI) y sigue los pasos de OpenWrt. En la página de administración de GL.iNet, ve a <strong>SYSTEM → Advanced Settings</strong> y haz clic en <strong>Go To LuCI</strong> (según la documentación de GL.iNet para el firmware 4.x); luego sigue <a href="#openwrt">los pasos de OpenWrt</a> de arriba por SSH.</li>
+<li>En «Agregar aparato», elige la entrada de GL.iNet, escribe la dirección del router, el usuario de solo lectura y su contraseña, y presiona «Probar conexión».</li>
+</ol>
+<h3 id="lo-que-verás-1">Lo que verás</h3>
+<ul>
+<li>Lo mismo que OpenWrt: clientes DHCP y Wi-Fi, interfaces y sistema</li>
+</ul>
+<h3 id="lo-que-no-verás-1">Lo que no verás</h3>
+<ul>
+<li>Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)</li>
+<li>Solo por la interfaz de OpenWrt (LuCI/ubus), no por la página propia de GL.iNet</li>
+</ul>
+<h2 id="reporta-tu-modelo">Reporta tu modelo</h2>
+<p>Si tu modelo funciona (o no), cuéntanos con el formulario <strong>Device report</strong> («Reporte de equipo») en GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Di la marca, el modelo y la versión de OpenWrt o del firmware, y qué mostró Tonatiuh. Nunca pegues direcciones IP, direcciones MAC, números de serie ni contraseñas.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../devices/openwrt.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>MikroTik · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="../tutorials/index.html">Tutoriales</a></li><li><a href="index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="mikrotik">MikroTik</h1>
+<p><em>English: <a href="../../devices/mikrotik.html">devices/mikrotik.md</a></em></p>
+<p><a id="routeros"></a></p>
+<h2 id="routeros">RouterOS</h2>
+<p>RouterOS 7: routers, CHR y switches CRS en modo router. Los lee el conector <strong>mikrotik</strong> por la API REST de RouterOS (https).</p>
+<p><strong>Verificado:</strong> en el software del fabricante: RouterOS 7.25.3 (CHR, en una VM), Tonatiuh 0.4. El conector lo leyó en vivo en el laboratorio con el grupo de solo lectura de abajo, por http simple en el servicio <code>www</code>. https en <code>www-ssl</code> (paso 2) es la configuración recomendada, pero no es lo que corrió el laboratorio. Todavía no en un equipo real, y el Wi-Fi no está verificado (la VM no tiene radios).</p>
+<h3 id="crea-el-usuario-de-solo-lectura">Crea el usuario de solo lectura</h3>
+<ol>
+<li><p>Crea un grupo solo con read, api y rest-api, y un usuario en él. En una terminal del router (WinBox, WebFig o SSH), con Tonatiuh en 192.0.2.10 como ejemplo:</p>
+<pre tabindex="0"><code class="language-text">/user group add name=tonatiuh-read policy=read,api,rest-api
+/user add name=tonatiuh-ro group=tonatiuh-read address=192.0.2.10/32 password=&quot;&lt;una contraseña larga y aleatoria&gt;&quot;
+</code></pre>
+<p>La política <code>read</code> deja ver la configuración y el estado, pero no cambiarlos. <code>address</code> deja entrar al usuario solo desde la dirección de Tonatiuh (según la documentación de MikroTik para RouterOS 7.26).</p>
+</li>
+<li><p>Activa el servicio www-ssl (https) y fija su huella: por www (http) la contraseña viaja sin cifrar. www-ssl necesita un certificado; si el router no tiene, basta uno firmado por una autoridad de certificación que crees en el mismo router, como abajo (según la documentación de MikroTik para RouterOS 7.26):</p>
+<pre tabindex="0"><code class="language-text">/certificate add name=tonatiuh-ca common-name=tonatiuh-ca key-usage=key-cert-sign,crl-sign
+/certificate sign tonatiuh-ca
+/certificate add name=router-https common-name=router.example
+/certificate sign router-https ca=tonatiuh-ca
+/ip service set www-ssl certificate=router-https disabled=no
+</code></pre>
+</li>
+<li><p>En «Agregar aparato», escribe la dirección del router (por ejemplo <code>https://192.0.2.1</code>), el usuario de solo lectura <code>tonatiuh-ro</code> y su contraseña, y presiona «Probar conexión». «Probar conexión» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.</p>
+</li>
+</ol>
+<h3 id="lo-que-verás">Lo que verás</h3>
+<ul>
+<li>Arrendamientos DHCP e interfaces</li>
+<li>Clientes Wi-Fi y de CAPsMAN</li>
+<li>Su nombre, modelo, versión y tiempo encendido</li>
+</ul>
+<h3 id="lo-que-no-verás">Lo que no verás</h3>
+<ul>
+<li>RouterOS 6: no tiene API REST</li>
+<li>CPU y memoria: no se leen</li>
+<li>Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)</li>
+</ul>
+<h3 id="lo-que-encontró-el-laboratorio">Lo que encontró el laboratorio</h3>
+<p>Con RouterOS 7.25.3 CHR (la imagen oficial de MikroTik) en una VM, un usuario en un grupo de solo lectura leyó <code>system/resource</code>, las interfaces y el arrendamiento DHCP de un cliente simulado por REST, por http simple (el servicio <code>www</code>, no <code>www-ssl</code>). Una escritura (agregar una dirección) fue rechazada con &quot;not enough permissions&quot;, y una contraseña equivocada fue rechazada. El grupo necesita las tres políticas, <code>read,api,rest-api</code>: sin <code>api</code>, RouterOS 7.25.3 contesta 500 a todo el REST. CHR no tiene radios Wi-Fi en una VM, así que no se pudieron mostrar clientes Wi-Fi ni de CAPsMAN.</p>
+<h2 id="reporta-tu-modelo">Reporta tu modelo</h2>
+<p>Si tu modelo funciona (o no), cuéntanos con el formulario <strong>Device report</strong> («Reporte de equipo») en GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Di la marca, el modelo y la versión de RouterOS, y qué mostró Tonatiuh. Nunca pegues direcciones IP, direcciones MAC, números de serie ni contraseñas.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../devices/mikrotik.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

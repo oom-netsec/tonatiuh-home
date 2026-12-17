@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Your first device · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="index.html">Tutorials</a></li><li><a href="../devices/index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="your-first-device">Your first device</h1>
+<p><em>Español: <a href="../es/tutorials/first-device.html">../es/tutorials/first-device.md</a></em></p>
+<p>Before adding anything, look at <strong>Devices → On your network</strong>: Tonatiuh already lists what it found on its own (address, MAC, maker). That is discovery, and it needs no setup (<a href="../devices/other.html#anything-else">what discovery sees</a>). «Add device» goes further: it connects to one device with a read-only access and reads its data.</p>
+<p>This walk-through uses a network printer, because it needs no user at all. The flow is the same for everything else.</p>
+<ol>
+<li><p>Open <strong>Settings → Sources</strong> and press <strong>«Add device»</strong>.</p>
+</li>
+<li><p>In <strong>Search for the brand or model</strong>, type the brand or model (for example <code>IPP</code> or your printer&#39;s brand). If nothing matches, see &quot;My device isn&#39;t listed&quot; below.</p>
+</li>
+<li><p>Pick the entry. Before setting anything up, it shows:</p>
+<ul>
+<li><strong>What you&#39;ll see</strong> and <strong>What you won&#39;t</strong>;</li>
+<li><strong>Steps on your device</strong>, and a link to the full guide;</li>
+<li>the <strong>verification level</strong>: whether it was tested on real hardware, on the vendor&#39;s software, against recorded responses, reported by the community, or <strong>Not verified yet</strong>.</li>
+</ul>
+<p><img src="../img/tutorials/en/first-device-printer.png" alt="«Add device» with a network printer picked: what you will see, the steps and the verification level"></p>
+</li>
+<li><p>Do the steps on your device. For a printer: make sure IPP is on (<a href="../devices/printers.html#ipp">printer guide</a>).</p>
+</li>
+<li><p>Press <strong>Set up the connection</strong> and fill in the device&#39;s address, for example <code>192.0.2.30</code>. Passwords, if the device needs one, are stored encrypted and never shown again.</p>
+</li>
+<li><p>Press <strong>«Test connection»</strong>. Tonatiuh reads the device once, without changing anything, and says what it read or why it couldn&#39;t.</p>
+<p><img src="../img/tutorials/en/first-device-test.png" alt="The result of «Test connection» for a printer that read fine"></p>
+</li>
+<li><p>Save. Tonatiuh starts reading it in a moment. The printer&#39;s state and its ink or toner levels show on its device page.</p>
+</li>
+</ol>
+<p><strong>If «Test connection» fails</strong>, the message says what went wrong: the address, the user, or something the device must turn on. Check the device guide&#39;s steps and test again; nothing is saved until you save.</p>
+<p><strong>My device isn&#39;t listed.</strong> It still shows up on your network through discovery. Tell us about it with the «Device report» form (<a href="../devices/other.html#report-your-model">how</a>).</p>
+<p>Next: <a href="your-router.html">your router or modem</a>.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/tutorials/first-device.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

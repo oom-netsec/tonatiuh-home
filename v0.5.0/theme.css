@@ -1,0 +1,33 @@
+@font-face { font-family: 'Inter'; src: url('fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Oxanium'; src: url('fonts/oxanium.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('fonts/jetbrains-mono.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
+:root { color-scheme: light dark; --bg: #fbf8f1; --bg-1: #f4efe4; --bg-2: #ece5d6; --t1: #14120e; --t2: #46423a; --t3: #5b554a; --metal: #8a6a1c; --deep: #6b5210; --edge: #ddd4c1; --edge-strong: #a8997a; --ok: #3f6b3d; --warning: #94501a; --down: #a8382a; --link: #6b5210; --headings: Oxanium, 'Segoe UI', sans-serif; --text-font: Inter, system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace; }
+@media (prefers-color-scheme: dark) { :root { --bg: #08080a; --bg-1: #0d0d10; --bg-2: #141418; --t1: #f4efe4; --t2: #b9b3a5; --t3: #918b7e; --metal: #e8c766; --deep: #b88a2b; --edge: #25211a; --edge-strong: #4a3d20; --ok: #86ad84; --warning: #e0924b; --down: #e0705c; --link: #e8c766; } }
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+body { margin: 0; font: 400 1rem/1.6 var(--text-font); color: var(--t1); background: var(--bg); overflow-wrap: anywhere; }
+.skip { position: absolute; left: 1rem; top: -4rem; padding: 0.5rem 1rem; background: var(--bg-2); color: var(--t1); z-index: 1; }
+.skip:focus { top: 1rem; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+header, main, footer { max-width: 48rem; margin: 0 auto; padding: 0 1rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; padding-block: 1.25rem; border-bottom: 1px solid var(--edge); }
+header img { display: block; height: 2rem; width: auto; }
+.logo-dark { display: none; } @media (prefers-color-scheme: dark) { .logo-dark { display: block; } .logo-light { display: none; } }
+nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+nav a { color: var(--t2); text-decoration: none; padding-block: 0.6rem; display: inline-block; } nav a:hover, nav a[aria-current] { color: var(--t1); }
+nav a[aria-current] { border-bottom: 2px solid var(--metal); }
+main { padding-block: 2rem 3rem; }
+h1, h2, h3, h4 { font-family: var(--headings); font-weight: 400; line-height: 1.15; text-wrap: balance; margin: 2rem 0 0.75rem; scroll-margin-top: 1rem; }
+h1 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.6rem); font-weight: 300; margin-top: 0; } h2 { font-size: 1.4rem; border-bottom: 1px solid var(--edge); padding-bottom: 0.3rem; } h3 { font-size: 1.1rem; font-weight: 500; }
+p, ul, ol, dl, table, pre, blockquote { margin: 0 0 1rem; } li { margin-bottom: 0.3rem; }
+a { color: var(--link); text-underline-offset: 0.2em; }
+code, pre, kbd { font-family: var(--mono); font-size: 0.88em; }
+code { background: var(--bg-1); padding: 0.1em 0.3em; border-radius: 3px; }
+pre { background: var(--bg-1); border: 1px solid var(--edge); padding: 0.9rem 1rem; overflow-x: auto; overflow-wrap: normal; border-radius: 3px; } pre code { background: none; padding: 0; }
+table { display: block; overflow-x: auto; border-collapse: collapse; max-width: 100%; overflow-wrap: normal; }
+th, td { text-align: left; padding: 0.45rem 0.9rem 0.45rem 0; border-bottom: 1px solid var(--edge); vertical-align: top; } th { color: var(--t2); font-weight: 500; }
+blockquote { border-left: 3px solid var(--metal); padding: 0.2rem 0 0.2rem 1rem; color: var(--t2); }
+img { max-width: 100%; height: auto; } hr { border: 0; border-top: 1px solid var(--edge); margin: 2rem 0; }
+footer { padding-block: 1.5rem 2.5rem; border-top: 1px solid var(--edge); color: var(--t2); font-size: 0.9rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@media print { header nav, .skip, footer a { display: none; } body { background: #fff; color: #000; } }

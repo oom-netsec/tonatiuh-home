@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Tonatiuh · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../es/index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="index.html" aria-current="page">Inicio</a></li><li><a href="instalacion.html">Instalar</a></li><li><a href="usuario.html">Guía</a></li><li><a href="tutorials/index.html">Tutoriales</a></li><li><a href="devices/index.html">Aparatos</a></li><li><a href="conectores.html">Conectores</a></li><li><a href="agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<p align="center">
+  <img src="../repository/brand/tonatiuh-horizontal-gold.svg" alt="Tonatiuh" width="420">
+</p><p align="center">
+  <b>Panel de red para tu casa: ve qué hay en tu red y cómo va tu internet, sin configurar nada.</b>
+</p><p align="center">
+  <a href="#instalar">Instalar</a> ·
+  <a href="usuario.html">Manual de uso</a> ·
+  <a href="instalacion.html">Manual de instalación</a> ·
+  <a href="devices/index.html">Aparatos</a> ·
+  <a href="../index.html"><b>English</b></a>
+</p><p align="center">
+  <img src="img/home.png" alt="La portada de Tonatiuh: la casa, lo que pide atención y el internet ahora mismo" width="820">
+</p><p>Tonatiuh es una página que abres en el navegador de tu computadora, tableta o teléfono. Corre en <strong>tu</strong> equipo (una PC vieja, un servidor o una Raspberry Pi), sin nubes ni cuentas de nadie. Nada de tu red sale de tu casa; solo la prueba de velocidad y la de internet salen, y la de velocidad la decides tú en el primer arranque.</p>
+<h2 id="qué-hace">Qué hace</h2>
+<ul>
+<li><strong>«En tu red», sin configurar nada.</strong> Desde el primer minuto ves cada aparato conectado a tu casa: su dirección, su fabricante, si está en línea ahora y cuándo se vio por última vez. Lo nuevo entra a tu inventario solo cuando tú lo apruebas.</li>
+<li><strong>La salud de tu internet y de tu router.</strong> Latencia, pérdida y velocidad; si el router se cae, te avisa. Un informe de cuánto tiempo estuviste sin internet y <strong>de quién fue la culpa</strong> (del proveedor o de tu casa), listo para imprimir y reclamar.</li>
+<li><strong>Tus cámaras ONVIF y RTSP</strong> en una sola pantalla, con el video apagado hasta que lo pides para cuidar tu red.</li>
+<li><strong>«Agregar aparato», con <em>Probar conexión</em>.</strong> Para técnicos: switches y Wi-Fi Cisco, TP-Link, impresoras 3D Bambu, impresoras por IPP y computadoras con su agente MQTT. Escribes sus datos, pruebas que lee bien y lo guardas; se pone a trabajar al instante, sin reiniciar nada. Cada marca y familia que conoce, y hasta dónde se probó cada una, está en <a href="devices/index.html">Aparatos que Tonatiuh lee</a>.</li>
+<li><strong>«Pared» con el plano de tu casa.</strong> Sube tu propio plano y acomoda tus aparatos encima, piso por piso, para una pantalla fija en la pared.</li>
+<li><strong>Mirar nunca cambia nada.</strong> Lo que sí cambia algo en un aparato (bloquear a alguien del Wi-Fi, apagar un puerto) pide un <strong>PIN</strong> y queda en la <strong>bitácora</strong>: quién, cuándo y qué pasó.</li>
+</ul>
+<p align="center">
+  <img src="capturas/on-your-network.png" alt="La pantalla «En tu red»" width="820">
+</p><h2 id="capturas">Capturas</h2>
+<p>Todas las capturas usan datos de ejemplo inventados: direcciones IP y MAC de documentación (192.0.2.0/24) y una casa inventada. La interfaz se ve en inglés; también está en español.</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><img src="img/devices.png" alt="La lista de equipos" width="400"></td>
+<td><img src="img/device.png" alt="La página de un equipo, con su lugar en el plano" width="400"></td>
+</tr>
+<tr>
+<td><strong>Equipos</strong>: todo tu inventario, su estado, su dirección y dónde se conecta.</td>
+<td><strong>Un equipo</strong>: sus interfaces, cómo se vigila y su lugar en el plano.</td>
+</tr>
+<tr>
+<td><img src="img/health.png" alt="La página de Salud: hallazgos, internet y el servidor" width="400"></td>
+<td><img src="img/wall.png" alt="La Pared: una pantalla fija con la casa y lo que pide atención" width="400"></td>
+</tr>
+<tr>
+<td><strong>Salud</strong>: lo que conviene revisar, el internet y la máquina donde corre Tonatiuh.</td>
+<td><strong>Pared</strong>: una pantalla para la pared, con tu plano y lo que pide atención.</td>
+</tr>
+<tr>
+<td><img src="img/first-start.png" alt="El asistente de primer arranque" width="400"></td>
+<td><img src="img/phone.png" alt="La portada en un teléfono" width="200"></td>
+</tr>
+<tr>
+<td><strong>Primer arranque</strong>: el código de un uso, el idioma, tu cuenta y el PIN.</td>
+<td><strong>En el teléfono</strong>: el mismo panel, hecho para una pantalla chica.</td>
+</tr>
+</tbody></table>
+<h2 id="dónde-corre">Dónde corre</h2>
+<p>En cualquiera de estos Linux, en contenedores con <strong>Docker o Podman</strong> (si no tienes ninguno, el instalador ofrece ponerlo):</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Linux</th>
+<th align="center">PC (amd64)</th>
+<th align="center">ARM (arm64)</th>
+<th>Motor</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Debian 12 y 13</td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td>Docker</td>
+</tr>
+<tr>
+<td>Ubuntu 24.04 y 26.04 LTS</td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td>Docker</td>
+</tr>
+<tr>
+<td>Fedora 44 y 45</td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td>Podman</td>
+</tr>
+<tr>
+<td>AlmaLinux 9 y 10, Rocky Linux 10</td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td>Podman</td>
+</tr>
+<tr>
+<td>Arch Linux</td>
+<td align="center">✅</td>
+<td align="center">—</td>
+<td>Docker</td>
+</tr>
+<tr>
+<td>openSUSE Tumbleweed</td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td>Podman</td>
+</tr>
+<tr>
+<td>Alpine (estable, con OpenRC)</td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td>Docker</td>
+</tr>
+<tr>
+<td>Raspberry Pi OS 64 bits, en Raspberry Pi 4 y 5</td>
+<td align="center">—</td>
+<td align="center">✅</td>
+<td>Docker</td>
+</tr>
+</tbody></table>
+<p>Para una casa bastan <strong>1 GB de memoria libre y 2 GB de disco</strong>; todo junto usa como máximo 750 MB de memoria.</p>
+<h2 id="instalar">Instalar</h2>
+<p><strong>Con un comando:</strong> baja <code>get.sh</code> de la página de <a href="https://github.com/oom-netsec/tonatiuh-home/releases/latest">Releases</a>, léelo y córrelo:</p>
+<pre tabindex="0"><code class="language-bash">less get.sh
+</code></pre>
+<pre tabindex="0"><code class="language-bash">sh get.sh
+</code></pre>
+<p>Baja el <code>SHA256SUMS</code> de la última versión y comprueba su firma con la llave pública de las versiones que lleva escrita dentro, cuya huella es <code>SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw</code>; luego el paquete, su suma y su firma. Se detiene en lo primero que no cuadre. Después corre el instalador o, si Tonatiuh ya está instalado, lo actualiza. Pregunta antes de usar <code>sudo</code>, y necesita <code>curl</code> (o el <code>wget</code> de GNU: el de BusyBox, como en Alpine, no puede quedarse en https, así que ahí instala antes curl: <code>apk add curl</code>), <code>ssh-keygen</code>, <code>sha256sum</code> y <code>tar</code>. <code>sh get.sh --version 0.5.0</code> toma esa versión, pero nunca una anterior a lo que hay aquí: sobre una instalación de ningún modo (<code>tonatiuh update</code> solo va hacia adelante); sobre los datos que dejó una desinstalación, o en cualquier máquina por debajo de la versión con la que vino get.sh, solo con <code>--allow-downgrade</code>. En una instalación nueva cualquier otra opción pasa al instalador, salvo <code>--key</code> y <code>--require-signature</code>, que get.sh rechaza: siempre comprueba con su propia llave. De esas opciones una actualización solo toma <code>--yes</code> y <code>--root</code>, e ignora las demás.</p>
+<p>Lo mismo sin leerlo antes, en una línea:</p>
+<pre tabindex="0"><code class="language-bash">curl -fsSL https://github.com/&lt;owner&gt;/&lt;repository&gt;/releases/latest/download/get.sh | sh
+</code></pre>
+<p><strong>A mano</strong> (también para un equipo sin internet): descarga <code>tonatiuh-0.5.0.tar.gz</code> y su suma, <code>tonatiuh-0.5.0.tar.gz.sha256</code>, de la página de <a href="https://github.com/oom-netsec/tonatiuh-home/releases/latest">Releases</a>. Comprueba que el paquete llegó completo y sin cambios (debe decir <code>OK</code>):</p>
+<pre tabindex="0"><code class="language-bash">sha256sum -c tonatiuh-0.5.0.tar.gz.sha256
+</code></pre>
+<p>La suma prueba que el paquete está completo; la <strong>firma</strong> prueba que es nuestro. Descarga también <code>tonatiuh-0.5.0.tar.gz.sig</code> y compruébala con la llave pública de las versiones, <a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/release/signing/tonatiuh-release.pub"><code>release/signing/tonatiuh-release.pub</code></a> en este repositorio y en la página de Releases (<code>ssh-keygen -lf tonatiuh-release.pub</code> debe mostrar <code>SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw</code>; la comprobación debe decir <code>Good &quot;tonatiuh-release&quot; signature</code>):</p>
+<pre tabindex="0"><code class="language-bash">printf &#39;tonatiuh-release namespaces=&quot;tonatiuh-release&quot; %s\n&#39; &quot;$(cut -d&#39; &#39; -f1,2 tonatiuh-release.pub)&quot; &gt;firmantes
+</code></pre>
+<pre tabindex="0"><code class="language-bash">ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.5.0.tar.gz.sig &lt;tonatiuh-0.5.0.tar.gz
+</code></pre>
+<p>Con el <code>.sig</code> junto al paquete, <code>install.sh</code> la comprueba solo contra la llave de las versiones que lleva fijada dentro (la misma que <code>release/signing/tonatiuh-release.pub</code>) y muestra la huella de esa llave; nunca confía en un <code>.pub</code> que esté junto al paquete; <code>--key &lt;ruta&gt;</code> es solo para un fork que firma sus versiones con su propia llave: install.sh comprueba con esa llave y avisa que no es la llave de las versiones de Tonatiuh; nunca es una forma de pasar una firma que no cuadra. Con <code>--require-signature</code> se detiene si no se puede comprobar la firma.</p>
+<p>Descomprímelo y corre el instalador como root:</p>
+<pre tabindex="0"><code class="language-bash">tar xzf tonatiuh-0.5.0.tar.gz
+</code></pre>
+<pre tabindex="0"><code class="language-bash">sudo ./0.5.0/install.sh
+</code></pre>
+<p>Primero detecta tu sistema y te muestra <strong>el plan, paso por paso</strong>; luego pregunta si sigue («Continue?»; en español, «¿Sigo?»). Si contestas que no, no toca nada. Para ver solo el plan:</p>
+<pre tabindex="0"><code class="language-bash">sudo ./0.5.0/install.sh --plan
+</code></pre>
+<p>Todo lo suyo vive en <code>/opt/tonatiuh</code>, y anota cada cosa que pone para poder quitarla. Si el 80 o el 443 ya están ocupados, te lo dice antes y te propone otros (<code>--https-port 8443 --http-port 8080</code>). El instalador habla inglés, o español si tu <code>LANG</code> (o <code>LC_ALL</code>) empieza con <code>es</code> (por ejemplo <code>sudo LANG=es_MX.UTF-8 ./0.5.0/install.sh</code>). Todas las opciones están en el <a href="instalacion.html">manual de instalación</a>.</p>
+<p><strong>¿Ya tienes la 0.3 o la 0.4?</strong> No reinstales: <code>get.sh</code> la actualiza (o, a mano, <code>tonatiuh update</code> con el paquete nuevo), y vuelve sola a la versión que tenías si algo falla. Desde la 0.3 además pasa tus datos a los nombres en inglés: mira <a href="instalacion.html#actualizar-desde-la-03">Actualizar desde la 0.3</a>.</p>
+<h3 id="raspberry-pi-la-imagen-lista">Raspberry Pi: la imagen lista</h3>
+<p>¿Tienes una Raspberry Pi 4 o 5? Baja <code>tonatiuh-0.5.0-raspberrypi-arm64.img.xz</code> de <a href="https://github.com/oom-netsec/tonatiuh-home/releases/latest">Releases</a>, grábala con <strong>Raspberry Pi Imager</strong> (<em>Usar personalizada</em>; pon ahí tu usuario, tu Wi-Fi si la Pi no va por cable y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal y <strong>sin internet</strong>: la imagen trae el motor de contenedores con las imágenes de Tonatiuh ya cargadas. La Pi solo necesita una dirección en tu red, de tu router (o, sin router, de cualquier servidor DHCP). <strong>Beta:</strong> se prueban el motor y las imágenes de Tonatiuh dentro de la imagen, su primer arranque sin internet en una VM arm64 (con router y sin router) y su comprobación (<code>check.sh</code>) sobre la imagen real; la cadena de arranque propia de la Pi (su firmware, su kernel, el crecer la tarjeta) no se ha probado en una tarjeta para la 0.5. En unos minutos abres <code>https://tonatiuh.local</code>; el código de un uso queda en la tarjeta, en <code>tonatiuh-first-run.txt</code> (o, por SSH, <code>cat /boot/firmware/tonatiuh-first-run.txt</code>). Paso por paso: <a href="instalacion.html#raspberry-pi-grabar-la-imagen">grabar la imagen</a>.</p>
+<h3 id="el-primer-arranque">El primer arranque</h3>
+<p>Al terminar, el instalador te da dos cosas: <strong>la dirección</strong> (<code>https://tonatiuh.local</code> o <code>https://&lt;IP de tu equipo&gt;</code>) y un <strong>código de un uso</strong> de 8 letras y números.</p>
+<ol>
+<li>Abre la dirección en el navegador. La primera vez avisará que la conexión «no es privada»: es normal, el certificado lo hizo tu propio servidor. El asistente te da una <strong>huella</strong> para comprobar que es tu Tonatiuh (<a href="usuario.html#2-el-aviso-del-navegador-y-la-huella">cómo</a>).</li>
+<li>Escribe el código de un uso. Elige idioma, crea tu cuenta de administrador y tu PIN. Listo.</li>
+</ol>
+<p>¿Perdiste el código? En el servidor, <code>sudo tonatiuh status</code> lo vuelve a mostrar. Sirve una sola vez y vence a las 24 horas: nadie más en tu Wi-Fi puede quedarse con el panel sin él.</p>
+<h3 id="el-día-a-día">El día a día</h3>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Para…</th>
+<th>Escribe</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ver si todo está bien (y el código de un uso)</td>
+<td><code>sudo tonatiuh status</code></td>
+</tr>
+<tr>
+<td>Ver qué pasó con un servicio</td>
+<td><code>sudo tonatiuh logs &lt;servicio&gt;</code></td>
+</tr>
+<tr>
+<td>Levantar todo otra vez</td>
+<td><code>sudo tonatiuh recover</code></td>
+</tr>
+<tr>
+<td>Guardar un respaldo completo</td>
+<td><code>sudo tonatiuh backup</code></td>
+</tr>
+<tr>
+<td>Actualizar a una versión nueva</td>
+<td><code>sudo tonatiuh update &lt;carpeta del paquete nuevo&gt;</code> (comprueba la firma del paquete; la CLI de la 0.4.0 no: desde la 0.4.0, usa <code>get.sh</code>)</td>
+</tr>
+<tr>
+<td>Crear otro administrador si perdiste el acceso</td>
+<td><code>sudo tonatiuh create-admin &lt;usuario&gt;</code></td>
+</tr>
+</tbody></table>
+<h3 id="desinstalar">Desinstalar</h3>
+<pre tabindex="0"><code class="language-bash">sudo tonatiuh uninstall
+</code></pre>
+<p>Muestra lo que va a deshacer y pide confirmación. Quita exactamente lo que la instalación anotó y nada que ya tuvieras; si el motor lo puso Tonatiuh y no tiene nada tuyo, también se va, y la red queda como estaba, sin reiniciar. Tus datos se quedan en <code>/opt/tonatiuh</code>; para borrarlos también:</p>
+<pre tabindex="0"><code class="language-bash">sudo tonatiuh uninstall --delete-data
+</code></pre>
+<h2 id="documentación">Documentación</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Español</th>
+<th>English</th>
+<th>Qué trae</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="usuario.html">Manual de uso</a></td>
+<td><a href="../user.html">User guide</a></td>
+<td>Cada pantalla, con capturas.</td>
+</tr>
+<tr>
+<td><a href="devices/index.html">Aparatos que Tonatiuh lee</a></td>
+<td><a href="../devices/index.html">Supported devices</a></td>
+<td>Cada marca y familia que conoce «Agregar aparato», qué lee y hasta dónde se probó, con una guía para cada una.</td>
+</tr>
+<tr>
+<td><a href="tutorials/index.html">Tutoriales</a></td>
+<td><a href="../tutorials/index.html">Tutorials</a></td>
+<td>Recorridos cortos, de «Agregar aparato» a ver datos.</td>
+</tr>
+<tr>
+<td><a href="instalacion.html">Manual de instalación</a></td>
+<td><a href="../installation.html">Installation guide</a></td>
+<td>Opciones, respaldos, actualizar, desinstalar y qué hacer si algo falla.</td>
+</tr>
+<tr>
+<td><a href="conectores.html">Conectores</a></td>
+<td><a href="../connectors.html">Connectors</a></td>
+<td>Qué aparatos lee y cómo agregar uno nuevo.</td>
+</tr>
+<tr>
+<td><a href="agentes.html">Agentes</a></td>
+<td><a href="../agents.html">Agents</a></td>
+<td>Para que tus computadoras le cuenten a Tonatiuh cómo están.</td>
+</tr>
+</tbody></table>
+<h2 id="estado">Estado</h2>
+<p><strong>0.5, beta pública.</strong> Cada versión se prueba instalando, usando, reiniciando y desinstalando en todas las combinaciones de la tabla de arriba antes de publicarse. Lo nuevo de cada versión está en <a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/release/release-notes.json"><code>release/release-notes.json</code></a>.</p>
+<p><strong>Hoja de ruta:</strong></p>
+<ul>
+<li><strong>0.3:</strong> imagen de SD para Raspberry Pi, en beta: la grabas, la conectas y listo.</li>
+<li><strong>0.4:</strong> todo en inglés (el código, la API, el contrato, la orden <code>tonatiuh</code> y estos manuales), con la traducción al español; un catálogo de aparatos detrás de «Agregar aparato»; conectores de solo lectura para más routers, cortafuegos y controladoras Wi-Fi (OpenWrt, MikroTik, OPNsense, UniFi, Omada, FRITZ!Box y otros routers con TR-064, Netgear Nighthawk y Orbi, y switches por SNMP).</li>
+<li><strong>0.5 (esta):</strong> instalar con un comando con <code>get.sh</code>, que comprueba la firma antes de instalar o actualizar; una imagen para Raspberry Pi, todavía en beta, que trae el motor de contenedores y arranca sin internet; los manuales como sitio web.</li>
+<li><strong>1.0:</strong> la primera versión estable.</li>
+</ul>
+<h2 id="seguridad">Seguridad</h2>
+<p>Si encuentras una vulnerabilidad, <strong>no la publiques en un issue abierto</strong>: repórtala en privado con <em>Report a vulnerability</em> en la pestaña <strong>Security</strong> de este repositorio (GitHub Security Advisories). Si no puedes usarla, abre un issue con la etiqueta <code>security</code> que solo diga que hay algo que reportar, sin los detalles, y te contactamos. La política completa está en <a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/SECURITY.es.md">SECURITY.es.md</a>.</p>
+<h2 id="contribuir">Contribuir</h2>
+<p>Los issues y pull requests son bienvenidos: lee primero <a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/CONTRIBUTING.es.md">CONTRIBUTING.es.md</a>. Todos los que participan siguen el <a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/CODE_OF_CONDUCT.es.md">Código de conducta</a>.</p>
+<h2 id="licencia">Licencia</h2>
+<p><a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/LICENSE">Apache-2.0</a>.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../index.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

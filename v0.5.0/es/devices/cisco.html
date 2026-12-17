@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Cisco · Tonatiuh</title>
+<link rel="stylesheet" href="../../theme.css">
+<link rel="icon" href="../../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header>
+<a href="../../es/index.html"><img class="logo-light" src="../../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentación"><ul><li><a href="../index.html">Inicio</a></li><li><a href="../instalacion.html">Instalar</a></li><li><a href="../usuario.html">Guía</a></li><li><a href="../tutorials/index.html">Tutoriales</a></li><li><a href="index.html">Aparatos</a></li><li><a href="../conectores.html">Conectores</a></li><li><a href="../agentes.html">Agentes</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="cisco">Cisco</h1>
+<p><em>English: <a href="../../devices/cisco.html">devices/cisco.md</a></em></p>
+<p>Tonatiuh lee los switches Cisco y el controlador inalámbrico embebido Catalyst 9800 con un usuario de <strong>solo lectura</strong>. Al leer nunca cambia su configuración.</p>
+<p><a id="ios-switches"></a></p>
+<h2 id="switches-con-ios">Switches con IOS</h2>
+<p>Switches Catalyst con IOS o IOS XE (Catalyst, WS-C, C1000, C2960, C3560, C3650, C3850, C9200, C9300, C9500, también escritos sin la C, e IE). Los lee el conector <strong>cisco-ios</strong> por SNMPv3.</p>
+<p><strong>Verificado:</strong> todavía no, ni en un switch real ni en el software de Cisco. Nada de lo que sigue promete más que eso.</p>
+<h3 id="crea-el-usuario-de-solo-lectura">Crea el usuario de solo lectura</h3>
+<ol>
+<li><p>Crea un usuario SNMPv3 con authPriv y una vista de solo lectura. Desde el modo de configuración del switch, con Tonatiuh en 192.0.2.10 como ejemplo (según la documentación de Cisco para IOS XE 17.15.x en Catalyst 9300 para el grupo y el usuario, y la guía de configuración SNMP de IOS XE de Cisco para la vista):</p>
+<pre tabindex="0"><code class="language-text">ip access-list standard TONATIUH-SNMP
+ permit host 192.0.2.10
+snmp-server view TONATIUH-RO iso included
+snmp-server group TONATIUH-RO v3 priv read TONATIUH-RO access TONATIUH-SNMP
+snmp-server user tonatiuh-ro TONATIUH-RO v3 auth sha &lt;una contraseña larga y aleatoria&gt; priv aes 128 &lt;otra contraseña larga y aleatoria&gt;
+</code></pre>
+<p>El grupo tiene una vista <code>read</code> y ninguna <code>write</code>, así que el usuario solo puede leer. La lista de acceso deja usarlo solo desde la dirección de Tonatiuh. Usa SHA para la autenticación y AES 128 para la privacidad, con contraseñas de al menos 8 caracteres: es lo que habla el conector cisco-ios.</p>
+</li>
+<li><p>Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). El conector cisco-ios solo habla SNMPv3, así que un switch con v2c se agrega como switch SNMP genérico (mira <a href="#small-business">Small Business</a>) y pierdes lo que solo lee el conector de Cisco (los vecinos CDP y los respaldos).</p>
+</li>
+<li><p>En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».</p>
+</li>
+</ol>
+<p>Los respaldos de la configuración son trabajo de escritura: el ejecutor le pide al switch que copie su configuración a un TFTP de un solo uso, con su propio usuario aparte. El usuario de solo lectura de arriba no puede hacerlo.</p>
+<h3 id="lo-que-ves">Lo que ves</h3>
+<ul>
+<li>Sistema: tiempo encendido, temperatura y CPU</li>
+<li>Cada puerto: enlace, velocidad, tráfico y errores</li>
+<li>Qué MAC está detrás de cada puerto, las VLAN y los vecinos CDP</li>
+<li>PoE por puerto, si el switch lo tiene</li>
+<li>Respaldos de la configuración, cuando los pides</li>
+</ul>
+<h3 id="lo-que-no-ves">Lo que no ves</h3>
+<ul>
+<li>La configuración guardada solo se ve en los respaldos</li>
+<li>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe</li>
+</ul>
+<p><a id="small-business"></a></p>
+<h2 id="small-business">Small Business</h2>
+<p>Switches Cisco Small Business y CBS (SG, CBS). Los lee el conector genérico <strong>snmp</strong>, con MIB estándar (IF-MIB, BRIDGE y Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).</p>
+<p><strong>Verificado:</strong> todavía no en un switch Cisco real. La lectura SNMP genérica se comprobó en el laboratorio contra net-snmp con tablas de switch sembradas, no con el firmware de Cisco.</p>
+<h3 id="crea-el-usuario-de-solo-lectura-1">Crea el usuario de solo lectura</h3>
+<ol>
+<li>Activa SNMP v3 con un usuario de solo lectura (authPriv). En la página web: crea una vista que incluya todo en <strong>SNMP → Views</strong>, un grupo en <strong>SNMP → Groups</strong> con esa vista solo como <strong>Read</strong> (sin Write ni Notify) y nivel de seguridad <strong>Authentication and Privacy</strong>, y luego un usuario <code>tonatiuh-ro</code> en ese grupo en <strong>SNMP → Users</strong> (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021). SNMP viene apagado de fábrica: enciende <strong>SNMP Service</strong> en <strong>Security → TCP/UDP Services</strong> (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021).</li>
+<li>Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca <code>public</code>.</li>
+<li>Permítelo solo desde la dirección de Tonatiuh. Para v3, usa un perfil de acceso en <strong>Security → Mgmt Access Method → Access Profiles</strong> con una regla en <strong>Profile Rules</strong> que permita SNMP desde la dirección de Tonatiuh; un perfil activo descarta todo lo que no coincide, así que agrega antes una regla para el acceso web de tu propia computadora. Para una comunidad v2c, pon su <strong>SNMP Management Station</strong> en <strong>User Defined</strong> con la dirección de Tonatiuh (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021).</li>
+<li>En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».</li>
+</ol>
+<p>Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128, o DES si pones <strong>des</strong> para un switch que no ofrece AES (Tonatiuh nunca cae a DES por su cuenta). Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.</p>
+<h3 id="lo-que-ves-1">Lo que ves</h3>
+<ul>
+<li>Sistema: nombre, modelo, tiempo encendido y temperatura si la publica</li>
+<li>Cada puerto: enlace, velocidad, tráfico y errores</li>
+<li>Qué MAC está detrás de cada puerto, y los vecinos LLDP</li>
+<li>PoE por puerto, si el switch lo tiene</li>
+</ul>
+<h3 id="lo-que-no-ves-1">Lo que no ves</h3>
+<ul>
+<li>Qué cliente está en Wi-Fi y su señal: un switch no lo sabe</li>
+<li>Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)</li>
+<li>La potencia PoE por puerto: la MIB estándar solo tiene su estado y su clase</li>
+<li>Con v2c la comunidad viaja en texto claro, y Tonatiuh lo dice en el switch</li>
+</ul>
+<p><a id="ewc"></a></p>
+<h2 id="ewc">EWC</h2>
+<p>El controlador inalámbrico embebido Catalyst 9800 (C9800, EWC, puntos de acceso C91xxAXI que corren el controlador). Lo lee el conector <strong>cisco-ewc</strong> por RESTCONF, con el certificado del controlador fijado por su huella.</p>
+<p><strong>Verificado:</strong> todavía no, ni en un controlador real ni en el software de Cisco.</p>
+<h3 id="crea-el-usuario-de-solo-lectura-2">Crea el usuario de solo lectura</h3>
+<ol>
+<li><p>Crea un usuario de solo lectura (privilegio 1) para RESTCONF y dale al privilegio 1 las reglas de lectura de NACM (según la documentación de Cisco para la guía de programabilidad del Catalyst 9800, 17.5 y posteriores, y la guía de programabilidad de IOS XE 26.x). La última línea se ejecuta desde el modo EXEC privilegiado, no desde el modo de configuración:</p>
+<pre tabindex="0"><code class="language-text">username tonatiuh-ro privilege 1 secret &lt;una contraseña larga y aleatoria&gt;
+ip http secure-server
+restconf
+request platform software yang-management nacm populate-read-rules privilege 1
+</code></pre>
+<p>Nunca subas este usuario a privilegio 15. RESTCONF sigue a NACM, y sin reglas de NACM solo el privilegio 15 puede leer algo; las reglas de lectura le dan al privilegio 1 acceso de solo lectura (get, get-config, get-schema) con los secretos ocultos. Cisco documenta este usuario de solo lectura desde la versión 17.5 (según la documentación de Cisco para la guía de programabilidad del Catalyst 9800, 17.5 y posteriores). Antes de 17.5, la guía de Cisco dice que NETCONF necesitaba privilegio 15, así que un usuario de solo lectura puede no funcionar en versiones anteriores (todavía sin confirmar para RESTCONF).</p>
+</li>
+<li><p>Copia la huella del certificado del controlador (SHA-256). Tu navegador la muestra en los detalles del certificado de la página del controlador o, desde una computadora en la misma red:</p>
+<pre tabindex="0"><code class="language-bash">openssl s_client -connect 192.0.2.3:443 &lt;/dev/null 2&gt;/dev/null | openssl x509 -noout -fingerprint -sha256
+</code></pre>
+</li>
+<li><p>En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión». La dirección de RESTCONF se ve como <code>https://192.0.2.3/restconf/data/</code>.</p>
+</li>
+</ol>
+<h3 id="lo-que-ves-2">Lo que ves</h3>
+<ul>
+<li>Clientes Wi-Fi: en qué AP, en qué banda y su señal</li>
+<li>Los APs y sus vecinos</li>
+</ul>
+<h3 id="lo-que-no-ves-2">Lo que no ves</h3>
+<ul>
+<li>Lo que entra por cable o por otro router</li>
+</ul>
+<h2 id="reporta-tu-modelo">Reporta tu modelo</h2>
+<p>Si tu modelo funciona (o no), cuéntanos con el formulario <strong>Device report</strong> («Reporte de equipo») en GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Di la marca, el modelo y la versión del firmware, y qué mostró Tonatiuh. Nunca pegues direcciones IP, direcciones MAC, números de serie ni contraseñas.</p>
+
+</main>
+<footer><span>Versión 0.5.0</span><a href="../../devices/cisco.html" hreflang="en" lang="en">English</a></footer>
+</body>
+</html>

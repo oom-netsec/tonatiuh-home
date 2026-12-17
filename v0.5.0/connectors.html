@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>How to add a connector · Tonatiuh</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="icon" href="brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="index.html"><img class="logo-light" src="brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="index.html">Home</a></li><li><a href="installation.html">Install</a></li><li><a href="user.html">User guide</a></li><li><a href="tutorials/index.html">Tutorials</a></li><li><a href="devices/index.html">Devices</a></li><li><a href="connectors.html" aria-current="page">Connectors</a></li><li><a href="agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="how-to-add-a-connector">How to add a connector</h1>
+<p><em>Español: <a href="es/conectores.html">es/conectores.md</a></em></p>
+<p>Everything Tonatiuh reads, discovers or writes goes through a <strong>connector</strong>. The list is closed and compiled in: there are no hot-loaded or third-party connectors. Adding one is a PR that touches the contract, the collector, the core, the device catalog and their tests.</p>
+<p>Since 0.4 the code and the contract are in English: the <em>collector</em> reads devices, the <em>core</em> holds the API, inventory and history, and the <em>executor</em> is the only one that writes. If you meet an older Spanish name (<code>recolector</code>, <code>noSabe</code>, <code>conectores.yaml</code>…), <a href="glossary.html">glossary.md</a> maps it to its English one.</p>
+<p>This guide uses a real connector from the repo as its example, <strong><code>ipp</code></strong>: it reads a printer&#39;s status and ink levels over IPP (RFC 8011). It is small, read-only and has no secrets.</p>
+<h2 id="1-the-rules-that-dont-change">1. The rules that don&#39;t change</h2>
+<ul>
+<li><strong>Reading never writes.</strong> The collector only reads. Writing belongs to the <strong>executor</strong> alone, with a closed list, a PIN and the audit log (see §9).</li>
+<li><strong>No block in the configuration, off.</strong> Only <code>discovery</code>, <code>host</code>, <code>probes</code> and <code>internet</code> run out of the box (plus <code>speedtest</code>, depending on the first-run answer). No other connector reaches the internet without its block.</li>
+<li><strong>A half-configured connector doesn&#39;t take the others down.</strong> With an incomplete block it is <code>incomplete</code> and says what&#39;s missing; the rest start anyway.</li>
+<li><strong>What it doesn&#39;t know, it says.</strong> What wasn&#39;t read is &quot;unknown&quot; (<code>null</code>), never a zero. Each connector declares in <code>unknowns</code> what it cannot know.</li>
+<li><strong>Discovering only proposes.</strong> New things go to «pending», never straight into the inventory.</li>
+<li><strong>Never claim more than was tested.</strong> Its entry in the device catalog says <code>verified</code> only after a real test (§7).</li>
+<li><strong>The full rules</strong> are at the top of <code>contract/connectors.yaml</code>.</li>
+</ul>
+<h2 id="2-its-block-in-contractconnectorsyaml">2. Its block in <code>contract/connectors.yaml</code></h2>
+<p>The contract comes first. This is the block for <code>ipp</code>:</p>
+<pre tabindex="0"><code class="language-yaml">  ipp:
+    version: 0.1.0
+    sources: [printer]
+    recognizes: [{brand: any, model: IPP (RFC 8011), how: configuration}]
+    configuration:
+      collector: {printer.url: &#39;url?&#39;, printer.ip: &#39;ip?&#39;}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 300}
+    unknowns:
+    - What the printer does not publish over IPP
+</code></pre>
+<p>What each field is:</p>
+<ul>
+<li><p><strong><code>sources</code></strong>: the source ids it fills. A source belongs to a single connector, except <code>cameras</code>.</p>
+</li>
+<li><p><strong><code>recognizes</code></strong>: which devices it understands. <code>how</code> is one of these:</p>
+<ul>
+<li><code>configuration</code>: its address is in the configuration;</li>
+<li><code>inventory</code>: the device&#39;s stream type;</li>
+<li><code>own</code>: the machine itself or the network.</li>
+</ul>
+</li>
+<li><p><strong><code>configuration</code></strong>: per service (<code>collector</code> and, if it writes, <code>executor</code>), each field and its type. The types are <code>ip</code>, <code>port</code>, <code>url</code>, <code>fingerprint</code>, <code>address</code>, <code>path</code>, <code>text</code>, <code>mac</code>, <code>fields</code>, <code>list</code>, <code>map</code> and <code>yes</code>. A trailing <code>?</code> makes it optional; without <code>?</code> it is required, and if it&#39;s missing the connector is <code>incomplete</code>.</p>
+</li>
+<li><p><strong><code>secrets</code></strong>: the <strong>names</strong> of the secrets per service (<code>UPPER_SNAKE_CASE</code>, <code>?</code> if optional). Secrets are named, never shown: not in the API, the logs or the audit log.</p>
+</li>
+<li><p><strong><code>limit</code></strong>:</p>
+<ul>
+<li><code>readingKb</code> is the largest delivery accepted; a bigger one is dropped and the status says so.</li>
+<li><code>minIntervalS</code> is how often it may deliver at most.</li>
+<li>Keep <code>readingKb</code> at 512 unless you measure otherwise (<code>largestKb</code> in <code>GET /settings/connectors</code> shows what it really delivers).</li>
+</ul>
+</li>
+<li><p><strong><code>unknowns</code></strong>: short sentences about what it can&#39;t know. Each one needs its text in <code>contract/texts/en.yaml</code> (exactly the same sentence) and <code>es.yaml</code> under the key <code>connector.unknowns.&lt;id&gt;.&lt;n&gt;</code> (dashes in the id become <code>_</code>):</p>
+<pre tabindex="0"><code class="language-yaml">connector.unknowns.ipp.0: &quot;What the printer does not publish over IPP&quot;                     # en.yaml
+connector.unknowns.ipp.0: {data: {}, text: &quot;Lo que la impresora no publica por IPP&quot;}     # es.yaml
+</code></pre>
+</li>
+<li><p><strong><code>writes</code></strong> and <strong><code>discovers</code></strong>: only if it writes (§9) or discovers (<code>macs</code> or <code>ws-discovery</code>).</p>
+</li>
+</ul>
+<p>If the connector brings new data for the interface, add it to <code>contract/openapi.yaml</code> too, with its example in <code>contract/examples/&lt;operationId&gt;.json</code>. <code>ipp</code> shows up in <code>GET /devices/printer</code>. The contract&#39;s rules are in <code>contract/README.md</code>.</p>
+<p>Check the contract:</p>
+<pre tabindex="0"><code class="language-bash">cd release/contract &amp;&amp; npm ci &amp;&amp; npm test &amp;&amp; npm run generate
+</code></pre>
+<pre tabindex="0"><code class="language-bash">backend/generate.sh
+</code></pre>
+<p><code>generate.sh</code> copies <code>connectors.yaml</code> and <code>devices.yaml</code> into the backend and regenerates <code>internal/api/api.gen.go</code>.</p>
+<h2 id="3-the-go-package">3. The Go package</h2>
+<p>A connector&#39;s code lives in its own package under <code>backend/internal/modules/</code>. <code>ipp</code> is in <code>backend/internal/modules/home/printer.go</code>:</p>
+<pre tabindex="0"><code class="language-go">// Printer over IPP (RFC 8011): a single request, Get-Printer-Attributes. It doesn&#39;t print or change anything.
+type Printer struct {
+	URL string // http://&lt;ip&gt;:631/ipp/print
+	IP  string
+	H   *http.Client
+}
+
+func (i Printer) Read(ctx context.Context, _ reading.Orders) (any, error) { … }
+</code></pre>
+<p>A connector delivers in one of two ways (<code>backend/internal/collector/engine.go</code>, <code>Module</code>):</p>
+<ul>
+<li><strong><code>Read</code></strong>: the collector calls it every <code>Every</code> and delivers what it returns. This is the usual one: SNMP, HTTP or IPP.</li>
+<li><strong><code>Run</code></strong>: for data that arrives on its own (MQTT, syslog). It runs until the context is cancelled and delivers with <code>deliver(data, err)</code>.</li>
+</ul>
+<p>What it returns is a type from <code>backend/internal/reading</code>; for <code>ipp</code>, <code>reading.PrinterData</code>. If your connector brings new data:</p>
+<ol>
+<li>add the source constant (<code>reading.Printer = &quot;printer&quot;</code>) and its <code>…Data</code> type in <code>reading.go</code>;</li>
+<li>in <code>backend/internal/live/live.go</code>, add the source to the list <code>Receive</code> accepts and a <code>case</code> that stores it in the snapshot (<code>f.Printer</code>);</li>
+<li>in <code>backend/internal/server</code>, answer its contract route from the snapshot (<code>Server.Printer</code>).</li>
+</ol>
+<p>Package rules:</p>
+<ul>
+<li>Put a <strong>time limit</strong> on everything (the <code>http.Client</code> has a <code>Timeout</code>) and a <strong>size limit</strong> on what you read (<code>io.LimitReader</code>). <code>ipp</code> reads at most 256 KB.</li>
+<li>Return errors, don&#39;t hide them: the engine puts them in the connector&#39;s status. A panic is caught and retried with growing backoff.</li>
+<li>Never put a secret in an error or a log.</li>
+</ul>
+<h2 id="4-how-it-is-registered">4. How it is registered</h2>
+<p>In <code>backend/cmd/collector/main.go</code>:</p>
+<ol>
+<li><p><strong>Its block in <code>config</code></strong>, with the same names as in <code>connectors.yaml</code>:</p>
+<pre tabindex="0"><code class="language-go">Printer *struct {
+ IP  string `json:&quot;ip&quot;`
+ URL string `json:&quot;url&quot;`
+} `json:&quot;printer&quot;`
+</code></pre>
+</li>
+<li><p><strong>Its builder in <code>builders</code></strong>, which says when it is present (there&#39;s a block) and how to build its modules:</p>
+<pre tabindex="0"><code class="language-go">&quot;ipp&quot;: {func(c config) bool { return c.Printer != nil }, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+ x := c.Printer
+ return []collector.Module{{Source: reading.Printer, Every: 5 * time.Minute, Limit: 20 * time.Second,
+     Read: home.Printer{URL: x.URL, IP: x.IP, H: web(15 * time.Second)}.Read}}, nil
+}},
+</code></pre>
+<p>Secrets arrive in the map <code>s</code> by name (<code>s[&quot;SW_USER&quot;]</code>). A <code>logging.Secret</code> hides itself when printed, logged or serialized; call <code>.Value()</code> only at the moment you authenticate.</p>
+</li>
+<li><p><strong>Its id in <code>order</code></strong>, the list of all connectors. The test <code>TestEveryModuleCarriesOfItsConnector</code> requires it to match <code>connectors.yaml</code>.</p>
+</li>
+</ol>
+<p>The engine gives each module its <code>Connector</code>, <code>ReadingKb</code> and <code>Min</code> from <code>connectors.yaml</code>; don&#39;t repeat them.</p>
+<p>Whoever installs turns it on with its block: in «Add device» (the core saves it in <code>settings/connectors.json</code>), or by hand in <code>collector.json</code>:</p>
+<pre tabindex="0"><code class="language-json">&quot;printer&quot;: {&quot;ip&quot;: &quot;192.0.2.6&quot;, &quot;url&quot;: &quot;http://192.0.2.6:631/ipp/print&quot;}
+</code></pre>
+<h2 id="5-its-simulator">5. Its simulator</h2>
+<p>Every connector is tested against a fake device, never a real one:</p>
+<ul>
+<li><strong>Small ones, inside the test, with <code>httptest</code>.</strong> <code>ipp</code> builds a real IPP response (<code>ippResponse</code> in <code>backend/internal/modules/home/home_test.go</code>) and serves it with <code>httptest.NewServer</code>.</li>
+<li><strong>Big ones, in their own <code>fake…</code> package</strong>, which the end-to-end tests also use. Examples: <code>internal/snmp/fakeagent</code> (a switch over SNMPv3), <code>internal/controller/fakeewc</code> (the Wi-Fi controller) and <code>internal/modules/tplink/faketplink</code>.</li>
+</ul>
+<p>For the real test with the compose, <code>release/tests</code> has network simulators. If your device is needed there, coordinate with Release.</p>
+<p>Simulator and example data use documentation addresses only: IPs <code>192.0.2.0/24</code>, <code>198.51.100.0/24</code> and <code>203.0.113.0/24</code>, and MACs <code>00:00:5e:00:53:xx</code>. The guardian (<code>release/guardian/guardian.sh</code>) rejects anything else.</p>
+<h2 id="6-its-tests">6. Its tests</h2>
+<p>Write the test first; it must fail before the code exists. At least:</p>
+<ul>
+<li><strong>The good read</strong> against the simulator: <code>TestPrinter</code> checks status, inks and version.</li>
+<li><strong>The bad ones</strong>: an empty, cut-off or foreign response, or an HTTP error code. Each one returns an error, never half the data.</li>
+<li><strong>What it doesn&#39;t know</strong>: an unknown ink level comes out <code>nil</code>, not <code>0</code>.</li>
+<li><strong>A fuzz test</strong> if you parse a binary or text format (<code>FuzzIpp</code>).</li>
+<li><strong>That it only reads</strong>: the simulator rejects any request that isn&#39;t the read.</li>
+</ul>
+<p>Then run everything:</p>
+<pre tabindex="0"><code class="language-bash">backend/green.sh
+</code></pre>
+<p>It runs the contract tests, checks that the generators are up to date, and runs <code>go vet</code>, <code>go test ./...</code> and the guardian. That includes <code>TestEveryModuleCarriesOfItsConnector</code>, which checks that each module carries its connector&#39;s source, size limit and minimum interval; the contract test that checks every <code>unknowns</code> sentence has its text in both languages; and <code>TestCatalogFollowsTheContract</code> (§7).</p>
+<h2 id="7-its-entry-in-the-device-catalog">7. Its entry in the device catalog</h2>
+<p>People find a connector through the device they own. <code>contract/devices.yaml</code> is the catalog «Add device» searches (<code>GET /connectors/devices</code>): one entry per brand and family, with the connector that reads it. A new connector adds its entries there:</p>
+<pre tabindex="0"><code class="language-yaml">  ipp_printer:
+    brand: &quot;any&quot;
+    family: &quot;Network printers (IPP)&quot;
+    models: [&quot;*&quot;]
+    connector: ipp
+    verified: {level: hardware, testedOn: &quot;a network printer&quot;, tonatiuh: &quot;0.2&quot;}
+    guide: docs/devices/printers.md#ipp
+    sees:
+    - &quot;State, and ink or toner levels&quot;
+    misses:
+    - &quot;Print jobs and their content: not read&quot;
+    steps:
+    - &quot;Make sure IPP is on (it usually is)&quot;
+    - &quot;In “Add device”, fill in its address, then press “Test connection”&quot;
+</code></pre>
+<ul>
+<li><strong><code>models</code></strong>: glob patterns, case-insensitive. A brand&#39;s families must not overlap and its catch-all <code>*</code> goes after them (<code>TestFirstMatchIsTheModelsFamily</code> checks it), so the first entry that matches is the model&#39;s own family.</li>
+<li><strong><code>guide</code></strong>: <code>docs/devices/&lt;file&gt;.md#&lt;anchor&gt;</code>. Write that section of the guide in English, and its Spanish copy at the same file name under <code>docs/es/devices/</code> with the same anchor. The guide says how to create the read-only user step by step.</li>
+<li><strong><code>sees</code></strong>, <strong><code>misses</code></strong> and <strong><code>steps</code></strong>: each sentence also goes in <code>contract/texts/en.yaml</code> (the same English) and <code>es.yaml</code>, under <code>device.&lt;id&gt;.sees|misses|steps.&lt;i&gt;</code>.</li>
+<li><strong><code>verified</code></strong>: leave it out until the device was really tested. Fill it only after a real test, saying the level (<code>hardware</code>, <code>vendor_software</code>, <code>recorded</code> or <code>community</code>), what it was tested on and with which Tonatiuh version. A connector that is not compiled in yet goes in <code>upcoming</code> and has nothing verified.</li>
+</ul>
+<p><code>TestCatalogFollowsTheContract</code> (<code>backend/internal/devices/devices_test.go</code>) checks all of this, and that the catalog holds no addresses.</p>
+<p>The compatibility matrix, <code>docs/devices/README.md</code> (and <code>docs/es/devices/README.md</code>), is generated from the catalog by <code>release/device_matrix.py</code>. <strong>Never edit it by hand</strong>: change the catalog and run the script. <code>release/device_matrix.py --check</code>, which the release runs, fails on a stale matrix or on a guide anchor that is missing in English or Spanish.</p>
+<h2 id="8-configuration-secrets-limits-and-unknowns-in-short">8. Configuration, secrets, limits and <code>unknowns</code>, in short</h2>
+<table tabindex="0">
+<thead>
+<tr>
+<th>What</th>
+<th>Declared in</th>
+<th>Used in</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Configuration fields</td>
+<td><code>connectors.yaml</code> → <code>configuration</code></td>
+<td><code>config</code> in <code>cmd/collector/main.go</code> (and <code>cmd/executor</code> if it writes)</td>
+</tr>
+<tr>
+<td>Secrets</td>
+<td><code>connectors.yaml</code> → <code>secrets</code> (names only)</td>
+<td>Each service&#39;s secrets file (<code>NAME=value</code>, 0600); they arrive as <code>logging.Secret</code></td>
+</tr>
+<tr>
+<td>Limits</td>
+<td><code>connectors.yaml</code> → <code>limit</code></td>
+<td>The engine applies them on its own</td>
+</tr>
+<tr>
+<td>What it doesn&#39;t know</td>
+<td><code>connectors.yaml</code> → <code>unknowns</code></td>
+<td><code>GET /settings/connectors</code>, with its text <code>connector.unknowns.&lt;id&gt;.&lt;n&gt;</code></td>
+</tr>
+<tr>
+<td>Which devices it reads</td>
+<td><code>devices.yaml</code> → its entries</td>
+<td>«Add device» and the generated matrix</td>
+</tr>
+</tbody></table>
+<p>What&#39;s missing is computed from the contract alone: <code>GET /settings/connectors</code> reports <code>incomplete</code> with the <strong>names</strong> of the missing fields and secrets, never their values.</p>
+<h2 id="9-if-the-connector-writes">9. If the connector writes</h2>
+<p>Writing is the only dangerous part, and it has its own path:</p>
+<ol>
+<li><p><strong>Only the executor writes.</strong> The collector never holds write credentials. The executor listens only on a Unix socket, only to the core, with signed requests (HMAC, <code>internal/signing</code>).</p>
+</li>
+<li><p><strong>Closed list.</strong> What it may do is in a contract file:</p>
+<ul>
+<li><code>actions.yaml</code> for switch ports;</li>
+<li><code>templates.yaml</code> and <code>blocks.yaml</code>;</li>
+<li>or a single thing described under <code>writes:</code> in <code>connectors.yaml</code> (for example <code>light</code>, the light of <code>bambu</code>).</li>
+</ul>
+<p>Declare <code>writes: [&lt;list&gt;]</code> in your connector, plus its <code>executor</code> <code>configuration</code> and <code>secrets</code>. Nothing outside the list.</p>
+</li>
+<li><p><strong>PIN.</strong> Every write goes through a route with <code>x-pin: true</code> in <code>openapi.yaml</code>. The executor checks the PIN (5 failures lock it for 15 minutes for everyone) and answers 423 while locked.</p>
+</li>
+<li><p><strong>Audit log.</strong> Every write is recorded: who, from where, what and how it ended, even if it failed. The vocabulary is in <code>contract/texts/values.yaml</code> (<code>auditEntry.what</code>), and the contract test requires an entry for every action and every PIN operation.</p>
+</li>
+<li><p><strong>Read back.</strong> After writing, it reads again to check the change stuck. If it didn&#39;t, it says so; it never assumes.</p>
+</li>
+<li><p><strong>Protected ports.</strong> Ports that are never touched, or only with a warning, are in each installation&#39;s <code>protected.json</code>. The executor applies them before any write.</p>
+</li>
+</ol>
+<p>A connector that writes also needs a simulator <strong>that accepts writes</strong>: the SNMP <code>fakeagent</code> records every write so the test can check exactly what changed and what didn&#39;t.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="es/conectores.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

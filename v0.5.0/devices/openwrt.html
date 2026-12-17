@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>OpenWrt and GL.iNet routers · Tonatiuh</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="icon" href="../brand/logo-light.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a href="../index.html"><img class="logo-light" src="../brand/logo-light.svg" alt="Tonatiuh" width="125" height="30"><img class="logo-dark" src="../brand/logo-dark.svg" alt="Tonatiuh" width="125" height="30"></a>
+<nav aria-label="Documentation"><ul><li><a href="../index.html">Home</a></li><li><a href="../installation.html">Install</a></li><li><a href="../user.html">User guide</a></li><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="index.html">Devices</a></li><li><a href="../connectors.html">Connectors</a></li><li><a href="../agents.html">Agents</a></li></ul></nav>
+</header>
+<main id="main">
+<h1 id="openwrt-and-glinet-routers">OpenWrt and GL.iNet routers</h1>
+<p><em>Español: <a href="../es/devices/openwrt.html">es/devices/openwrt.md</a></em></p>
+<h2 id="openwrt">OpenWrt</h2>
+<p>Routers running OpenWrt. They are read by the <strong>openwrt</strong> connector over ubus, through the router&#39;s web server (<code>/ubus</code>, served by rpcd), with a user that an rpcd ACL limits to a short list of reads.</p>
+<p><strong>Verified:</strong> on the vendor&#39;s software: OpenWrt 25.12.6 (x86-64, in a VM), Tonatiuh 0.4. The connector read it live in the lab with a read-only user over plain http. The lab&#39;s ACL was not exactly the one below: it also allowed <code>uci</code> <code>get</code> and <code>configs</code> on some configuration, which the file below leaves out (see <a href="#what-the-lab-found">What the lab found</a>). https, with a pinned fingerprint, is the recommended setup, but it is not what the lab ran. Not yet on real hardware, and Wi-Fi is not verified (the VM has no radios).</p>
+<h3 id="create-the-read-only-user">Create the read-only user</h3>
+<ol>
+<li><p>Install the read-only rpcd ACL from this guide and create its user. Connect to the router over SSH and write this file as <code>/usr/share/rpcd/acl.d/tonatiuh-ro.json</code>:</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;tonatiuh-ro&quot;: {
+    &quot;description&quot;: &quot;Tonatiuh: read only&quot;,
+    &quot;read&quot;: {
+      &quot;ubus&quot;: {
+        &quot;system&quot;: [&quot;board&quot;, &quot;info&quot;],
+        &quot;luci-rpc&quot;: [&quot;getDHCPLeases&quot;, &quot;getNetworkDevices&quot;],
+        &quot;network.interface&quot;: [&quot;dump&quot;],
+        &quot;iwinfo&quot;: [&quot;devices&quot;, &quot;info&quot;, &quot;assoclist&quot;]
+      }
+    }
+  }
+}
+</code></pre>
+<p>It has only a <code>read</code> section: no <code>write</code>, and no access to <code>uci</code>, so the user cannot read or change the configuration files. Signing in (<code>session login</code>) needs no entry: rpcd allows it for everyone.</p>
+</li>
+<li><p>Create the user and tie it to that ACL. rpcd keeps a crypt hash of the password and checks it with the system&#39;s <code>crypt()</code>, so use SHA-512 crypt: make it on any computer with OpenSSL, <code>openssl passwd -6 &#39;&lt;a long random password&gt;&#39;</code>, and paste the result (starting with <code>$6$</code>) below. This is how the lab set it up, on OpenWrt 25.12.6. Never use <code>-1</code> (MD5-crypt): the hash travels in every configuration backup, and MD5-crypt is fast to crack.</p>
+<pre tabindex="0"><code class="language-sh">uci add rpcd login
+uci set rpcd.@login[-1].username=&#39;tonatiuh-ro&#39;
+uci set rpcd.@login[-1].password=&#39;&lt;the $6$… hash&gt;&#39;
+uci add_list rpcd.@login[-1].read=&#39;tonatiuh-ro&#39;
+uci commit rpcd
+/etc/init.d/rpcd restart
+</code></pre>
+</li>
+<li><p>In «Add device», fill in the router&#39;s address (for example <code>https://192.0.2.1</code>), the read-only user <code>tonatiuh-ro</code> and its password, then press «Test connection». Over https, «Test connection» shows the certificate fingerprint it saw so you can pin it in the fingerprint field.</p>
+</li>
+</ol>
+<p><strong>Keep the ACL across upgrades.</strong> A sysupgrade keeps <code>/etc/config</code> (so the user in <code>rpcd</code> stays) but not, by default, files in <code>/usr/share/rpcd/acl.d/</code>; after an upgrade the user would sign in and read nothing (not yet confirmed). To keep it, add the file to the list of files sysupgrade keeps:</p>
+<pre tabindex="0"><code class="language-sh">echo /usr/share/rpcd/acl.d/tonatiuh-ro.json &gt;&gt; /etc/sysupgrade.conf
+</code></pre>
+<p>A standard OpenWrt image with LuCI already has what this needs (<code>uhttpd</code> with ubus, and rpcd with its <code>luci-rpc</code> and <code>iwinfo</code> objects).</p>
+<h3 id="what-you-see">What you see</h3>
+<ul>
+<li>DHCP clients</li>
+<li>Wi-Fi clients with their signal</li>
+<li>Interfaces and system</li>
+</ul>
+<h3 id="what-you-dont-see">What you don&#39;t see</h3>
+<ul>
+<li>Wi-Fi clients and radios: not verified on the vendor&#39;s software yet (the lab VMs have no radios)</li>
+<li>Without the rpcd ACL for Tonatiuh&#39;s user, it sees nothing</li>
+</ul>
+<h3 id="what-the-lab-found">What the lab found</h3>
+<p>On OpenWrt 25.12.6 (the official x86-64 image) in a VM, a user limited by an rpcd ACL signed in over ubus; <code>system board</code> and <code>network.interface dump</code> answered, the DHCP lease of a simulated client showed up in <code>luci-rpc getDHCPLeases</code>, and <code>iwinfo devices</code> answered with no devices. A write (<code>uci set</code>) was refused with &quot;Access denied&quot;. The lab&#39;s ACL also allowed reading some <code>uci</code> configuration; the connector does not need it, so the file above leaves it out. A VM has no Wi-Fi radios, so Wi-Fi clients (<code>iwinfo assoclist</code>) could not be shown.</p>
+<p><a id="glinet"></a></p>
+<h2 id="glinet-routers">GL.iNet routers</h2>
+<p>GL.iNet routers (GL-…) run OpenWrt inside. They are read by the same <strong>openwrt</strong> connector, through the OpenWrt interface (LuCI and ubus), not GL.iNet&#39;s own admin page.</p>
+<p><strong>Status:</strong> the openwrt connector is available in «Add device». It is not verified on GL.iNet: the lab verified the official OpenWrt image, not GL.iNet&#39;s firmware.</p>
+<h3 id="create-the-read-only-user-1">Create the read-only user</h3>
+<ol>
+<li>Turn on the advanced OpenWrt settings (LuCI) and follow the OpenWrt steps. In GL.iNet&#39;s admin page, go to <strong>SYSTEM → Advanced Settings</strong> and click <strong>Go To LuCI</strong> (per GL.iNet docs for firmware 4.x); then follow <a href="#openwrt">the OpenWrt steps</a> above over SSH.</li>
+<li>In «Add device», pick the GL.iNet entry, fill in the router&#39;s address, the read-only user and its password, then press «Test connection».</li>
+</ol>
+<h3 id="what-you-see-1">What you see</h3>
+<ul>
+<li>The same as OpenWrt: DHCP and Wi-Fi clients, interfaces and system</li>
+</ul>
+<h3 id="what-you-dont-see-1">What you don&#39;t see</h3>
+<ul>
+<li>Wi-Fi clients and radios: not verified on the vendor&#39;s software yet (the lab VMs have no radios)</li>
+<li>Only through the OpenWrt interface (LuCI/ubus), not GL.iNet&#39;s own page</li>
+</ul>
+<h2 id="report-your-model">Report your model</h2>
+<p>If your model works (or doesn&#39;t), tell us with the <strong>Device report</strong> form on GitHub (<a href="https://github.com/oom-netsec/tonatiuh-home/blob/v0.5.0/.github/ISSUE_TEMPLATE/device_report.yml">.github/ISSUE_TEMPLATE/device_report.yml</a>). Say the brand, model and OpenWrt or firmware version, and what Tonatiuh showed. Never paste IP addresses, MAC addresses, serial numbers or passwords.</p>
+
+</main>
+<footer><span>Version 0.5.0</span><a href="../es/devices/openwrt.html" hreflang="es" lang="es">Español</a></footer>
+</body>
+</html>

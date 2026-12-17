@@ -13,7 +13,7 @@ finish() { echo; if [ "$failures" -eq 0 ]; then echo "$1: all green"; else echo 
 # The real commands the script may use; nothing else is in the PATH (so «there is no docker» is for real).
 BASE=$tmp/base
 mkdir -p "$BASE"
-for o in sh bash sed awk grep tar gzip cat mkdir chmod mv rm rmdir head od tr sort mktemp dirname cut printf id date \
+for o in sh bash sed awk grep tar gzip cat mkdir chmod mv rm rmdir head od tr sort mktemp tee dirname cut printf id date \
   readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat comm tail du df ssh-keygen; do
   ln -s "$(command -v "$o")" "$BASE/$o"
 done

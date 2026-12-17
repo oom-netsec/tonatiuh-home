@@ -27,6 +27,7 @@ release/tests/assemble_test.sh >/dev/null; echo "  ✓ the Release's assets: sea
 release/tests/docs_version_test.sh >/dev/null; echo "  ✓ the guides: get.sh first, only this version's package, and the release key's fingerprint"
 release/tests/rewrite_history_test.sh >/dev/null; echo "  ✓ the history rewrite: +0000 dates at the same instant, cited hashes follow, trees and the source untouched"
 release/tests/docs_claims_test.sh >/dev/null; echo "  ✓ what the guides claim about cameras, routers and Netgear matches the app (en, es)"
+python3 -I brand/social_test.py >/dev/null; echo "  ✓ the social preview: 1280×640, under 1 MB, no metadata, and it rebuilds the same (with frontend/node_modules)"
 release/tests/gitleaks_exemptions_test.sh >/dev/null; echo "  ✓ gitleaks: no exemption outlives what it was for"
 release/tests/advisories_test.sh >/dev/null; echo "  ✓ accepted advisories: only the listed IDs, only until their date"
 release/tests/secrets_test.sh >/dev/null 2>&1; echo "  ✓ secrets over the history: each commit with its parent's gitleaks exemptions"

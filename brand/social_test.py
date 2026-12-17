@@ -1,5 +1,6 @@
 """Test of social.py: the GitHub social preview is 1280×640, under 1 MB, carries no metadata and rebuilds the same.
-Usage: python3 -I brand/social_test.py  (needs frontend/node_modules for the fonts)"""
+Usage: python3 -I brand/social_test.py  (the rebuild needs frontend/node_modules for the fonts: without it, the committed image is
+checked and the rebuild comparison is skipped, and it says so; all.sh installs them before release.sh runs this)"""
 import os, pathlib, struct, subprocess, sys, tempfile
 from PIL import Image, ImageChops
 
@@ -20,9 +21,16 @@ def chunks(data):
     return out
 
 
+FONTS = HERE.parent / "frontend/node_modules/@fontsource-variable"
 with tempfile.TemporaryDirectory() as d:
     out = pathlib.Path(d) / "social-preview.png"
-    subprocess.run([sys.executable, "-I", str(HERE / "social.py"), str(out)], check=True)
+    rebuild = FONTS.is_dir()
+    if rebuild:
+        subprocess.run([sys.executable, "-I", str(HERE / "social.py"), str(out)], check=True)
+    else:
+        print("  - no frontend/node_modules (npm ci in frontend): the committed image is checked, the rebuild comparison skipped")
+        out = COMMITTED
+    check(out.exists(), f"{out.name} is there")
     data = out.read_bytes()
     img = Image.open(out)
     check(img.size == (1280, 640), f"1280×640 ({img.size})")
@@ -30,7 +38,7 @@ with tempfile.TemporaryDirectory() as d:
     # the guardian's rule for screenshots: only the image's own chunks
     check(set(chunks(data)) <= {"IHDR", "PLTE", "tRNS", "IDAT", "IEND", "gAMA", "cHRM", "sRGB", "pHYs"}, f"no metadata ({chunks(data)})")
     check(COMMITTED.exists(), "brand/social-preview.png is committed")
-    if COMMITTED.exists():
+    if rebuild and COMMITTED.exists():
         same = data == COMMITTED.read_bytes()
         # another FreeType or librsvg may move an edge by a step: near-identical is enough
         diff = ImageChops.difference(img.convert("RGB"), Image.open(COMMITTED).convert("RGB"))

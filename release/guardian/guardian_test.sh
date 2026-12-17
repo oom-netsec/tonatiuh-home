@@ -2,8 +2,8 @@
 # Guardian test with synthetic data. The values that must turn it red are built from pieces at run time,
 # so this file does not flag itself when the guardian checks the repo.
 set -u
-# the maintainer's own blocklist (all.sh exports it) would win over the test's in the hooks: the test uses only its own
-unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA
+# the maintainer's own blocklist and repository URL (all.sh exports both) would win over the test's: the test uses only its own
+unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA TONATIUH_REPO_URL
 export TZ=UTC   # the maintainer commits in UTC (audit 0.4): the test's own commits carry +0000
 here=$(cd "$(dirname "$0")" && pwd)
 g="$here/guardian.sh"

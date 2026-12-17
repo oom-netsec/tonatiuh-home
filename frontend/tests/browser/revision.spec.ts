@@ -134,12 +134,9 @@ for (const [n, width, height] of [['barra de arriba', 1194, 834], ['barra de aba
     await page.waitForTimeout(300);
     const bar = (await page.locator(width < 1080 ? 'nav.sections' : 'header.bar').boundingBox())!;
     // what leaves is fixed to the viewport: if it covers the bar, the bar's screenshot changes
-    await page.evaluate(() => {
-      const w = window as any, f = document.startViewTransition.bind(document);
-      document.startViewTransition = ((c: () => Promise<void>) => { const t = f(c); w.__t = t.ready.then(() => { for (const a of document.getAnimations()) if ((a.effect as KeyframeEffect).pseudoElement?.includes('old(old)')) { a.pause(); a.currentTime = 1; } }); return t; }) as typeof document.startViewTransition;
-    });
+    await page.evaluate(() => { const f = Element.prototype.animate; Element.prototype.animate = function (this: Element, k: any, o: any) { const a = f.call(this, k, o); if (this.parentElement?.classList.contains('leaving')) { a.pause(); a.currentTime = 1; } return a; }; });
     await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Ajustes' }).click();
-    await expect.poll(() => page.evaluate(async () => { await (window as any).__t; return document.getAnimations().some((a) => a.playState === 'paused'); })).toBe(true);
+    await expect(page.locator('.leaving')).toHaveCount(1);
     const clip = width < 1080 ? { x: 2, y: bar.y + 4, width: 60, height: bar.height - 8 } : { x: 4, y: 4, width: 200, height: bar.height - 8 };
     const withIt = await page.screenshot({ clip });
     await page.evaluate(() => { for (const a of document.getAnimations()) if (a.playState === 'paused') a.finish(); });
@@ -327,5 +324,5 @@ test('si una animación nunca avisa que terminó, todo queda visible y tocable',
   await expect(page.locator('h1 i')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Equipos' }).click();
   await expect(page).toHaveURL(/devices/);
-  await expect(page.locator('h1')).toHaveText('Equipos');
+  await expect(page.locator('main h1')).toHaveText('Equipos');
 });

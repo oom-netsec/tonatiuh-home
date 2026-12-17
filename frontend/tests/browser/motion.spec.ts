@@ -86,6 +86,35 @@ test('se puede tocar desde el primer momento, en Base y en Plus', async ({ page,
   }
 });
 
+test('en Plus un toque a la página nueva mientras la vieja se va llega a su sitio, aunque el equipo sea lento', async ({ page, home }) => {
+  await login(page, home, 'admin', { level: 'plus' });
+  await go(page, home, '/');
+  await page.waitForTimeout(1500);
+  // A slow device: a view transition, if the exit still used one, would take a second to capture the new page; Chromium sends clicks meanwhile to <html>.
+  await page.evaluate(() => { const f = document.startViewTransition?.bind(document); if (f) document.startViewTransition = ((c: () => Promise<void>) => f(async () => { await c(); await new Promise((r) => setTimeout(r, 1000)); })) as typeof document.startViewTransition; });
+  await page.evaluate(() => { (window as any).__to = []; addEventListener('pointerdown', (e) => (window as any).__to.push((e.target as Element).tagName), true); });
+  await page.evaluate(() => { const l = [...document.querySelectorAll('nav[aria-label=Secciones] a')].find((a) => a.textContent!.includes('Equipos')) as HTMLElement; l.click(); });
+  // the real mouse, as soon as the button has a place
+  const b = await (await page.waitForFunction(() => { const x = [...document.querySelectorAll('button')].find((y) => y.textContent!.trim() === 'Retirados')?.getBoundingClientRect(); return x?.width ? { x: x.left + x.width / 2, y: x.top + x.height / 2 } : null; }, null, { polling: 5 })).jsonValue();
+  await page.mouse.click(b!.x, b!.y);
+  expect(await page.evaluate(() => (window as any).__to)).toEqual(['BUTTON']);
+  await expect(page.getByRole('button', { name: 'Retirados' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('lo que se va es una copia inerte solo en Plus, y no deja nada', async ({ page, home }) => {
+  for (const [level, still, copies] of [['plus', false, 1], ['base', false, 0], ['plus', true, 0]] as const) {
+    await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+    await login(page, home, 'admin', { level });
+    await go(page, home, '/');
+    await page.evaluate(() => { const w = window as any; w.__out = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n instanceof HTMLElement && n.parentElement === document.querySelector('main')?.parentElement && n.tagName !== 'MAIN') w.__out.push([n.inert, n.getAttribute('aria-hidden'), getComputedStyle(n).pointerEvents]); }))).observe(document.body, { childList: true, subtree: true }); });
+    await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Equipos' }).click();
+    await expect(page.getByRole('button', { name: 'Retirados' })).toBeVisible();
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => (window as any).__out), `${level} ${still}`).toEqual(Array(copies).fill([true, 'true', 'none']));
+    expect(await page.locator('main').evaluate((m) => m.parentElement!.querySelectorAll(':scope > [inert]').length), `${level} ${still}`).toBe(0);
+  }
+});
+
 test('el título se parte al entrar; el nombre accesible es el entero y luego vuelve a ser texto', async ({ page, home }) => {
   await login(page, home);
   await go(page, home, '/');
@@ -106,16 +135,13 @@ test('el indicador viaja a la sección elegida y entre vistas, y queda exacto', 
   await clean(page);
   await section(page, 'Red').click();
   await expect.poll(async () => (await views(page)).filter((x) => x.el === 'traveler').length).toBe(1);
-  await page.waitForTimeout(700);
-  expect(await low('.sections')).toBeLessThan(2);
+  await expect.poll(() => low('.sections')).toBeLessThan(2); // where it lands, however loaded the machine
   await clean(page);
   await page.getByRole('navigation', { name: 'Vistas' }).getByRole('link', { name: 'Wi-Fi' }).click();
   await expect.poll(async () => (await views(page)).filter((x) => x.el === 'traveler').length).toBe(1);
-  await page.waitForTimeout(700);
-  expect(await low('.views')).toBeLessThan(2);
+  await expect.poll(() => low('.views')).toBeLessThan(2); // where it lands, however loaded the machine
   await page.setViewportSize({ width: 800, height: 1000 });
-  await page.waitForTimeout(300);
-  expect(await low('.sections')).toBeLessThan(2);
+  await expect.poll(() => low('.sections')).toBeLessThan(2);
 });
 
 test('las gráficas se trazan y las cifras ruedan hasta su lectura; el lector de pantalla oye la lectura', async ({ page, home }) => {
@@ -158,7 +184,7 @@ test('el telón: la página se abre en círculo y llega mientras tanto', async (
   const l = await views(page), curtain = l.find((x) => /\bcasco\b/.test(x.el))!;
   expect(curtain.props).toContain('clipPath');
   expect(l.filter((x) => x.opaque && x.tag !== 'I').length).toBeGreaterThan(4);
-  expect(await page.locator('.casco').evaluate((x) => getComputedStyle(x).clipPath)).toBe('none');
+  await expect.poll(() => page.locator('.casco').evaluate((x) => getComputedStyle(x).clipPath)).toBe('none'); // the curtain lets go of its clip once it ends
 });
 
 test('en Base el telón no recorta: el sol se desvanece', async ({ page, home }) => {

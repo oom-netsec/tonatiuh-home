@@ -135,3 +135,23 @@ export function pulse(el: Element | null | undefined) {
 
 /** Between pages, a patch of light crosses the background once (Plus and 3D). */
 export const flash = (el: HTMLElement | undefined) => void el?.animate([{ opacity: 0, transform: 'translate(-12%, -6%) scale(0.9)' }, { opacity: 0.55, offset: 0.35 }, { opacity: 0, transform: 'translate(8%, 4%) scale(1.1)' }], { duration: 640, easing: 'ease-out' });
+
+/** The old page leaves as an inert copy over the new one, which is live and takes every touch from the first moment.
+ *  Not a view transition: while one captures, Chromium sends clicks to <html>. */
+export function leave(el: HTMLElement | undefined) {
+  if (!el) return;
+  const r = el.getBoundingClientRect(), frame = document.createElement('div'), copy = document.createElement('div');
+  frame.className = 'leaving';
+  frame.inert = true;
+  frame.setAttribute('aria-hidden', 'true');
+  copy.append(...[...el.childNodes].map((n) => n.cloneNode(true)));
+  // cloning drops what a canvas has drawn: draw it again
+  const drawn = el.querySelectorAll('canvas');
+  copy.querySelectorAll('canvas').forEach((c, i) => { try { c.getContext('2d')?.drawImage(drawn[i]!, 0, 0); } catch { /* a 3D canvas may refuse: it leaves blank */ } });
+  copy.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;padding:${getComputedStyle(el).padding}`;
+  frame.append(copy);
+  el.after(frame);
+  const a = copy.animate([{ opacity: 1 }, { opacity: 0.12, offset: 0.55 }, { opacity: 0, transform: 'scale(0.985)', filter: 'blur(8px)' }], { duration: 190, easing: 'ease-in', fill: 'forwards' });
+  a.onfinish = a.oncancel = () => frame.remove();
+  setTimeout(() => frame.remove(), 1500); // if its end never reports, the old page doesn't stay on top
+}

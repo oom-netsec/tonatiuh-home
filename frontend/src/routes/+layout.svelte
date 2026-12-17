@@ -14,7 +14,7 @@
   import { live } from '#lib/state/live.svelte';
   import { level } from '#lib/state/level.svelte';
   import { ui } from '#lib/state/ui.svelte';
-  import { choreography, flash, curtain } from '#lib/motion/choreography';
+  import { choreography, flash, curtain, leave } from '#lib/motion/choreography';
   import { sectionOf } from '#lib/sections';
   import Notices from '#lib/components/Notices.svelte';
   import Bar from '#lib/components/Bar.svelte';
@@ -66,17 +66,10 @@
     const other = nav.from?.url.pathname !== nav.to?.url.pathname;
     if (!other || level.noMotion) return;
     choreography.prepare(nav.to?.url.pathname ?? '');
-    // In Base only the new page animates in: snapshotting the old screen is the costly part on a weak device.
-    if (level.current === 'base' || !document.startViewTransition) return;
+    // In Base only the new page animates in: copying the old screen is the costly part on a weak device.
+    if (level.current === 'base') return;
     flash(light);
-    return new Promise((ready) => {
-      // Only what leaves is snapshotted: the new page and the bar stay live and can be touched from the first moment.
-      const el = content;
-      if (el) el.style.viewTransitionName = 'old';
-      const t = document.startViewTransition(async () => { ready(); try { await nav.complete; } finally { if (el) el.style.viewTransitionName = ''; } });
-      t.finished.catch(() => {});
-      t.ready.then(() => setTimeout(() => t.skipTransition(), 1500), () => {}); // if its exit never reports, the old page doesn't stay on top
-    });
+    leave(content);
   });
 
   afterNavigate((nav) => {
@@ -167,6 +160,9 @@
   .light { position: fixed; z-index: 1; inset: -10% 0 auto; height: 100vh; background: var(--halo) center / 90% 90% no-repeat; opacity: 0; pointer-events: none; }
   main { width: 100%; max-width: 130rem; margin: 0 auto; padding: 0 var(--gutter) 3rem; outline: none; }
   @media (max-width: 1080px) { main { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); } }
+  /* Over the new page, clipped to between the bars (theirs is translucent); never takes a pointer. */
+  :global(.leaving) { position: fixed; z-index: 30; inset: 0; overflow: hidden; clip-path: inset(var(--bar-height) 0 var(--bottom-height)); pointer-events: none; }
+  :global(.leaving *) { animation: none !important; transition: none !important; } /* copied nodes would start their entrances again */
   .skip { position: fixed; z-index: 80; left: 1rem; top: -5rem; padding: 0.7rem 1rem; background: var(--bg-2); border: 1px solid var(--metal); }
   .skip:focus { top: 1rem; }
 </style>

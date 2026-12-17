@@ -127,17 +127,11 @@ dialog[open] { animation: sube var(--medium) var(--ease); }
 .traveler { width: 100px; height: var(--traveler-height, 2px); background: var(--metal-edge); transform-origin: 0 50%; }
 .spark-traveler { width: 26px; height: 26px; margin: -12px -13px; background: var(--spark) center / contain no-repeat; opacity: 0; }
 
-/* View transition (Plus and 3D): only what leaves is snapshotted; the new page isn't, so it can be touched. The group's geometry isn't animated. */
-:root { view-transition-name: none; }
-::view-transition { pointer-events: none; clip-path: inset(var(--bar-height) 0 var(--bottom-height)); } /* sits above everything: without the clip it would cover the bars */
-::view-transition-group(*) { animation: none; }
-::view-transition-old(old) { animation: sale-plus 190ms ease-in both; mix-blend-mode: normal; }
-@keyframes sale-plus { 55% { opacity: 0.12; } to { opacity: 0; transform: scale(0.985); filter: blur(8px); } } /* view transitions only happen in Plus and 3D */
 :root:is([data-level='plus'], [data-level='3d']) dialog::backdrop { backdrop-filter: blur(5px); }
 
 /* No motion: by system setting or account preference */
-:root[data-still] *, :root[data-still] *::before, :root[data-still] *::after, :root[data-still]::view-transition-group(*), :root[data-still]::view-transition-old(*), :root[data-still]::view-transition-new(*) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; } }
+:root[data-still] *, :root[data-still] *::before, :root[data-still] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @page { margin: 16mm 14mm; }
 @media print {
   :root { --t1: #000; --t2: #333; --t3: #555; --edge: #bbb; --edge-strong: #777; --light: #000; --metal: #6b5210; color-scheme: light; }
